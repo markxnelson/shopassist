@@ -79,7 +79,7 @@ Create a Maven project with:
 - Java release 25
 - Spring AI BOM imported via `<dependencyManagement>`
 - Spring Boot Maven plugin
-- `spring-boot-docker-compose` for local development
+- `spring-boot-docker-compose` for local development, declared as an optional Maven dependency
 - Maven wrapper files (`mvnw`, `mvnw.cmd`)
 
 ### Required dependencies
@@ -91,7 +91,7 @@ Include these dependencies:
 - `org.springframework.boot:spring-boot-starter-actuator`
 - `org.springframework.boot:spring-boot-starter-validation`
 - `org.springframework.boot:spring-boot-starter-test` (test scope)
-- `org.springframework.boot:spring-boot-docker-compose` (optional or development-only)
+- `org.springframework.boot:spring-boot-docker-compose` with `<optional>true</optional>`
 - `com.oracle.database.jdbc:ojdbc11` (runtime scope)
 
 Spring AI dependencies:
@@ -157,6 +157,7 @@ Init SQL requirements:
 Use an OpenAI-only setup.
 
 Do **not** require separate `local` and `openai` Spring profiles for this first pass.
+This is an intentional demo-application simplification for the video series, not a recommendation for a broader multi-environment production layout.
 
 Create this config file:
 
@@ -191,6 +192,9 @@ Put the full default application configuration here:
 - `spring.ai.openai.chat.options.temperature=0.2`
 - `spring.ai.openai.embedding.options.model=${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}`
 - `spring.ai.vectorstore.oracle.dimensions=1536`
+
+Because this is a demo application, it is acceptable for the single default `application.yml` to include local-development Docker Compose settings and local deterministic vector-store settings together.
+Call that out clearly in the implementation and README so the combined config is understood as a demo-oriented convenience.
 
 Use Spring Boot Docker Compose support for container lifecycle management in local development.
 Use Spring Boot Docker Compose JDBC service-connection matching for the Oracle datasource in this first pass.
@@ -251,7 +255,7 @@ src/main/java/com/example/shopassist/
 
   seed/
     DataSeeder.java
-````
+```
 
 Use `record` types for DTOs where appropriate.
 
