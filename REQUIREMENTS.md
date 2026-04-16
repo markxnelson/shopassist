@@ -124,27 +124,29 @@ Run the local Oracle database through Spring Boot's Docker Compose support.
 
 Requirements:
 - add a root `compose.yaml`
-- use Oracle's official 26ai Free image: `container-registry.oracle.com/database/free:latest`
+- use `gvenzl/oracle-free:23.26.1-slim`
 - let Spring Boot discover the compose file automatically
 - do not use a directory named `docker`
 - keep Oracle init scripts under `compose/oracle/init`
-- mount `compose/oracle/init` to `/opt/oracle/scripts/startup`
-- because this is a custom image name for Spring Boot Docker Compose service connections, add the compose label `org.springframework.boot.service-connection: gvenzl/oracle-free`
+- mount `compose/oracle/init` to `/container-entrypoint-initdb.d`
+- prefer an ephemeral host port mapping for `1521` and let Spring Boot discover it through the service connection
 - use a named volume so Oracle data survives container recreation
+- include a health check so Spring Boot can wait for Oracle readiness
 - allow enough startup/readiness time for first-run database initialization
 
 Oracle container defaults:
 - service name: `oracle`
-- image tag: `container-registry.oracle.com/database/free:latest`
-- admin password env var: `ORACLE_PWD`
+- image tag: `gvenzl/oracle-free:23.26.1-slim`
+- admin password env var: `ORACLE_PASSWORD`
 - app user: `shopassist`
 - app password: `ShopAssist123`
 - service name inside Oracle: `FREEPDB1`
 
 Init SQL requirements:
 - create `compose/oracle/init/01-bootstrap.sql`
-- use the init SQL to switch into `FREEPDB1`, create the `shopassist` application user, grant the privileges needed for local JPA and vector-store schema creation, and assign quota on `USERS`
-- keep init SQL focused on schema/bootstrap only in this first pass
+- use `APP_USER=shopassist` and `APP_USER_PASSWORD=ShopAssist123` in Docker Compose for application-user bootstrap
+- do **not** recreate the `shopassist` user in init SQL
+- keep init SQL minimal and use it only for any supplemental database bootstrap that is still needed after the image creates the app user
 - do not seed orders or vector documents through SQL
 - keep application data seeding in Spring Boot startup code
 
@@ -190,9 +192,11 @@ Put the full default application configuration here:
 - `spring.ai.openai.embedding.options.model=${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}`
 - `spring.ai.vectorstore.oracle.dimensions=1536`
 
+Use Spring Boot Docker Compose support for container lifecycle management in local development.
+Use Spring Boot Docker Compose JDBC service-connection matching for the Oracle datasource in this first pass.
 Do **not** hardcode the local JDBC URL when Docker Compose support is active.
-Let the Docker Compose JDBC service connection supply the host, mapped port, and datasource URL.
-Because the official Oracle image does not auto-create the application user for this setup, the datasource credentials must match the user created by `compose/oracle/init/01-bootstrap.sql`.
+Let Spring Boot discover the mapped host port and datasource URL from the `gvenzl/oracle-free` service connection.
+The datasource credentials must match the application user created through `APP_USER` and `APP_USER_PASSWORD`.
 
 Configure Oracle vector store for local deterministic demos:
 - `spring.ai.vectorstore.oracle.initialize-schema=true`
@@ -361,6 +365,22 @@ Because local config drops the vector-store table on startup, it is okay for vec
 
 ---
 
+## Testing requirements
+
+The automated test suite must be deterministic and must not require external services.
+
+Requirements:
+
+* `./mvnw clean test` must pass without a real OpenAI API key
+* tests must not make live OpenAI API calls
+* tests must not require a running Oracle container
+* use mocks or stubs for AI interactions in tests
+* prefer unit tests, slice tests, and a simple context-load smoke test for this first pass
+
+Do not require Docker Compose or Oracle startup as part of the default Maven test phase.
+
+---
+
 ## RAG requirements
 
 ### Required chat architecture
@@ -462,7 +482,7 @@ Response body:
 
 ```json
 {
-  "answer": "Refunds are usually processed within 5 to 7 business days after the return is received.",
+  "answer": "Refunds are typically processed within 5 to 7 business days after the returned item is received and passes inspection.",
   "mode": "stateless-rag"
 }
 ```
@@ -592,13 +612,12 @@ A stateless RAG support bot using:
 * Java 25
 * Maven or Maven Wrapper
 * a container environment such as Docker Desktop, Rancher Desktop, etc., with Docker Compose available
-* Oracle Container Registry access for `container-registry.oracle.com/database/free`
 * OpenAI API key
 
 ### Example Oracle assumptions
 
 * Docker Compose service: `oracle`
-* image: `container-registry.oracle.com/database/free:latest`
+* image: `gvenzl/oracle-free:23.26.1-slim`
 * service: `FREEPDB1`
 * app user: `shopassist`
 
@@ -664,6 +683,8 @@ The implementation is complete when all of the following are true:
 ./mvnw clean test
 ```
 
+The default test phase must not require a real OpenAI API key, live OpenAI calls, or a running Oracle container.
+
 2. The app starts with the default configuration and automatically starts the Oracle Docker Compose service when Docker is available.
 
 3. `GET /actuator/health` returns healthy.
@@ -672,11 +693,11 @@ The implementation is complete when all of the following are true:
 
 5. `GET /api/v1/debug/policies/search?q=refund` returns policy docs that include refund-related content.
 
-6. `POST /api/v1/agent/chat` answers these well:
+6. `POST /api/v1/agent/chat` returns answers grounded in the seeded policy documents. Positive examples:
 
-* `What does POL-DAMAGE-01 say?`
-* `How long do refunds take?`
-* `What can I do if my order is delayed?`
+* for `What does POL-DAMAGE-01 say?`, the answer should mention reporting damage within 7 calendar days and eligibility for replacement or refund
+* for `How long do refunds take?`, the answer should mention 5 to 7 business days after the returned item is received and inspected
+* for `What can I do if my order is delayed?`, the answer should mention contacting support after the latest estimated delivery date and a carrier or delivery-status review
 
 7. The chatbot answer is clearly grounded in seeded policy knowledge rather than a generic hallucinated answer.
 
@@ -733,8 +754,15 @@ The code should be ready to run locally with:
 * Oracle + OpenAI
 
 Keep it tight, practical, and focused on this first video installment.
-This spec is aligned to the current Spring AI setup as of 2026-04-16: Spring AI `2.0.0-M4` is the newest available Spring AI release line, Spring AI `2.x` aligns with Spring Boot `4.x`, and Spring Boot `4.0.5` supports Java `17` through `26`, which keeps Java `25` in the supported range. For local infrastructure, Spring Boot `4.0.5` Docker Compose support auto-discovers `compose.yaml`, can manage the local container lifecycle, and supports custom image names through the `org.springframework.boot.service-connection` label. The Oracle vector-store starter remains `spring-ai-starter-vector-store-oracle`, `QuestionAnswerAdvisor` remains in the vector-store advisor module, and the current provider-selection and property names for this OpenAI-only setup use `spring.ai.model.chat=openai`, `spring.ai.model.embedding=openai`, and the `spring.ai.openai.*` namespace. Oracle’s vector-store config also continues to expose `initialize-schema`, `index-type`, `distance-type`, `dimensions`, and `remove-existing-vector-store-table`.
 
-The local Oracle setup also matches Oracle's current container guidance: Oracle Container Registry currently publishes Oracle AI Database 26ai Free under `container-registry.oracle.com/database/free`, with `:latest` as the current full-image tag. Oracle's official image uses `ORACLE_PWD`, exposes the `FREEPDB1` pluggable database by default, and runs SQL startup scripts from `/opt/oracle/scripts/startup`. The model defaults in the spec also match current docs: Spring AI’s OpenAI chat docs list `gpt-4o-mini` among supported chat model options, OpenAI’s embedding API still exposes `text-embedding-3-small` and `text-embedding-3-large`, Spring AI’s OpenAI embedding config supports `text-embedding-3-small`, and `text-embedding-3-small` defaults to 1536 dimensions.
+---
 
-Oracle’s current docs and product pages support the overall design choice here as well: Oracle AI Vector Search is meant for semantic similarity search, and Oracle AI Database Free/Autonomous AI Database Free currently exposes AI Vector Search so you can keep embeddings and business data in the same Oracle database. 
+## Reference notes
+
+These notes explain the rationale behind the requirements above and are not additional implementation requirements.
+
+This spec is aligned to the current Spring AI setup as of 2026-04-16: Spring AI `2.0.0-M4` is the newest available Spring AI release line, Spring AI `2.x` aligns with Spring Boot `4.x`, and Spring Boot `4.0.5` supports Java `17` through `26`, which keeps Java `25` in the supported range. The Oracle vector-store starter remains `spring-ai-starter-vector-store-oracle`, `QuestionAnswerAdvisor` remains in the vector-store advisor module, and the current provider-selection and property names for this OpenAI-only setup use `spring.ai.model.chat=openai`, `spring.ai.model.embedding=openai`, and the `spring.ai.openai.*` namespace. Oracle’s vector-store config also continues to expose `initialize-schema`, `index-type`, `distance-type`, `dimensions`, and `remove-existing-vector-store-table`.
+
+The local Oracle setup also matches the current `gvenzl/oracle-free` guidance: the repository lists `slim` as an always-supported lightweight flavor, supports the versioned `23.26.1-slim` tag, uses `ORACLE_PASSWORD`, creates an application schema with `APP_USER` and `APP_USER_PASSWORD`, defaults to `FREEPDB1`, supports Docker Compose, and runs init scripts from `/container-entrypoint-initdb.d`. The model defaults in the spec also match current docs: Spring AI’s OpenAI chat docs list `gpt-4o-mini` among supported chat model options, OpenAI’s embedding API still exposes `text-embedding-3-small` and `text-embedding-3-large`, Spring AI’s OpenAI embedding config supports `text-embedding-3-small`, and `text-embedding-3-small` defaults to 1536 dimensions.
+
+Oracle’s current docs and product pages support the overall design choice here as well: Oracle AI Vector Search is meant for semantic similarity search, and Oracle AI Database Free/Autonomous AI Database Free currently exposes AI Vector Search so you can keep embeddings and business data in the same Oracle database.
