@@ -7,9 +7,7 @@ Build a backend-only Spring Boot application named `shopassist` for the first in
 This first installment should be a **stateless RAG chatbot**:
 - it should answer policy/support questions using **Oracle Vector Store support in Spring AI**
 - it should use **similarity search** behind the chatbot
-- it should support either:
-  - **OpenAI GPT chat + OpenAI embeddings**
-  - or **Ollama Llama chat + Ollama embeddings**
+- it should use **OpenAI GPT chat + OpenAI embeddings**
 - it should **not** implement chat memory yet
 - it should **not** implement tool calling yet
 - it should **not** implement hybrid search yet
@@ -56,14 +54,14 @@ Use **Maven only**.
 ## Tech stack requirements
 
 Use:
-- Java 21
+- Java 25
 - Maven
-- Spring Boot 3.5.x
-- Spring AI 1.1.4 BOM
+- Spring Boot 4.0.x
+- Spring AI 2.0.0-M4 BOM
 - Oracle Database Free / Oracle AI Database Free reachable over JDBC
 - Oracle Vector Store starter from Spring AI
 - Spring AI vector-store advisor support
-- either OpenAI or Ollama for chat and embeddings
+- OpenAI for chat and embeddings
 - Spring Data JPA for the relational order table
 - Actuator for health check
 
@@ -78,9 +76,10 @@ Use plain Java only:
 
 Create a Maven project with:
 - `spring-boot-starter-parent`
-- Java release 21
+- Java release 25
 - Spring AI BOM imported via `<dependencyManagement>`
 - Spring Boot Maven plugin
+- `spring-boot-docker-compose` for local development
 - Maven wrapper files (`mvnw`, `mvnw.cmd`)
 
 ### Required dependencies
@@ -92,79 +91,108 @@ Include these dependencies:
 - `org.springframework.boot:spring-boot-starter-actuator`
 - `org.springframework.boot:spring-boot-starter-validation`
 - `org.springframework.boot:spring-boot-starter-test` (test scope)
+- `org.springframework.boot:spring-boot-docker-compose` (optional or development-only)
 - `com.oracle.database.jdbc:ojdbc11` (runtime scope)
 
 Spring AI dependencies:
 - `org.springframework.ai:spring-ai-starter-vector-store-oracle`
 - `org.springframework.ai:spring-ai-advisors-vector-store`
 - `org.springframework.ai:spring-ai-starter-model-openai`
-- `org.springframework.ai:spring-ai-starter-model-ollama`
 
 ### Version guidance
 
 Use:
-- Spring Boot parent: `3.5.13`
-- Spring AI BOM: `1.1.4`
+- Spring Boot parent: `4.0.5`
+- Spring AI BOM: `2.0.0-M4`
 
 Do not hardcode dependency versions for Spring AI modules outside the BOM.
 
+### Compatibility note
+
+This requirements set intentionally uses the newest Spring AI line currently available:
+- Spring AI `2.0.0-M4`
+- Spring Boot `4.0.x`
+- Java `25`
+
+Spring AI `2.x` is the Spring Boot `4.x` line, so do not mix this spec with the older Spring AI `1.1.x` / Spring Boot `3.5.x` combination.
+
 ---
 
-## Profiles and model-provider support
+## Local Oracle via Docker Compose
 
-The app must support both providers through Spring profiles.
+Run the local Oracle database through Spring Boot's Docker Compose support.
 
-Create these config files:
+Requirements:
+- add a root `compose.yaml`
+- use Oracle's official 26ai Free image: `container-registry.oracle.com/database/free:latest`
+- let Spring Boot discover the compose file automatically
+- do not use a directory named `docker`
+- keep Oracle init scripts under `compose/oracle/init`
+- mount `compose/oracle/init` to `/opt/oracle/scripts/startup`
+- because this is a custom image name for Spring Boot Docker Compose service connections, add the compose label `org.springframework.boot.service-connection: gvenzl/oracle-free`
+- use a named volume so Oracle data survives container recreation
+- allow enough startup/readiness time for first-run database initialization
+
+Oracle container defaults:
+- service name: `oracle`
+- image tag: `container-registry.oracle.com/database/free:latest`
+- admin password env var: `ORACLE_PWD`
+- app user: `shopassist`
+- app password: `ShopAssist123`
+- service name inside Oracle: `FREEPDB1`
+
+Init SQL requirements:
+- create `compose/oracle/init/01-bootstrap.sql`
+- use the init SQL to switch into `FREEPDB1`, create the `shopassist` application user, grant the privileges needed for local JPA and vector-store schema creation, and assign quota on `USERS`
+- keep init SQL focused on schema/bootstrap only in this first pass
+- do not seed orders or vector documents through SQL
+- keep application data seeding in Spring Boot startup code
+
+---
+
+## Configuration layout
+
+Use an OpenAI-only setup.
+
+Do **not** require separate `local` and `openai` Spring profiles for this first pass.
+
+Create this config file:
 
 - `src/main/resources/application.yml`
-- `src/main/resources/application-local.yml`
-- `src/main/resources/application-openai.yml`
-- `src/main/resources/application-ollama.yml`
 
-### Provider-selection rule
-
-Because both OpenAI and Ollama starters are on the classpath, use Spring AI provider-selection properties so only one provider is active at a time.
-
-Use:
-- `spring.ai.model.chat=openai` or `ollama`
-- `spring.ai.model.embedding=openai` or `ollama`
-
-### Required run modes
-
-The app must run in either of these modes:
-
-#### OpenAI mode
-Profiles:
-- `local,openai`
-
-#### Ollama mode
-Profiles:
-- `local,ollama`
+Configure Spring AI explicitly for OpenAI in the default application configuration:
+- `spring.ai.model.chat=openai`
+- `spring.ai.model.embedding=openai`
 
 ---
 
 ## Configuration requirements
 
-### Common config in `application.yml`
+### `application.yml`
 
-Put common non-secret config here:
+Put the full default application configuration here:
 - app name
 - actuator exposure for `health` and `info`
 - JPA `ddl-auto=update`
 - assistant prompt config
 - RAG topK config
 - logging config if helpful
+- Spring Boot Docker Compose settings for local Oracle startup
+- `spring.docker.compose.lifecycle-management=start-only`
+- `spring.docker.compose.readiness.timeout=5m`
+- datasource username from env var with default `shopassist`
+- datasource password from env var with default `ShopAssist123`
+- `spring.ai.model.chat=openai`
+- `spring.ai.model.embedding=openai`
+- `spring.ai.openai.api-key=${OPENAI_API_KEY}`
+- `spring.ai.openai.chat.options.model=${OPENAI_CHAT_MODEL:gpt-4o-mini}`
+- `spring.ai.openai.chat.options.temperature=0.2`
+- `spring.ai.openai.embedding.options.model=${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}`
+- `spring.ai.vectorstore.oracle.dimensions=1536`
 
-Suggested application namespace:
-- `app.assistant.*`
-- `app.rag.*`
-
-### Local config in `application-local.yml`
-
-Configure Oracle datasource defaults for local development:
-- JDBC URL default: `jdbc:oracle:thin:@//localhost:1521/FREEPDB1`
-- username from env var with default
-- password from env var with default
+Do **not** hardcode the local JDBC URL when Docker Compose support is active.
+Let the Docker Compose JDBC service connection supply the host, mapped port, and datasource URL.
+Because the official Oracle image does not auto-create the application user for this setup, the datasource credentials must match the user created by `compose/oracle/init/01-bootstrap.sql`.
 
 Configure Oracle vector store for local deterministic demos:
 - `spring.ai.vectorstore.oracle.initialize-schema=true`
@@ -174,28 +202,9 @@ Configure Oracle vector store for local deterministic demos:
 
 Do not add IVF or HNSW in this first installment.
 
-### OpenAI config in `application-openai.yml`
-
-Configure:
-- `spring.ai.model.chat=openai`
-- `spring.ai.model.embedding=openai`
-- `spring.ai.openai.api-key=${OPENAI_API_KEY}`
-- `spring.ai.openai.chat.options.model=${OPENAI_CHAT_MODEL:gpt-4o-mini}`
-- `spring.ai.openai.chat.options.temperature=0.2`
-- `spring.ai.openai.embedding.options.model=${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}`
-- `spring.ai.vectorstore.oracle.dimensions=1536`
-
-### Ollama config in `application-ollama.yml`
-
-Configure:
-- `spring.ai.model.chat=ollama`
-- `spring.ai.model.embedding=ollama`
-- `spring.ai.ollama.base-url=${OLLAMA_BASE_URL:http://localhost:11434}`
-- `spring.ai.ollama.chat.options.model=${OLLAMA_CHAT_MODEL:llama3.2}`
-- `spring.ai.ollama.chat.options.temperature=0.2`
-- `spring.ai.ollama.embedding.options.model=${OLLAMA_EMBEDDING_MODEL:mxbai-embed-large}`
-
-Do **not** set Oracle vector dimensions explicitly in the Ollama profile.
+Suggested application namespace:
+- `app.assistant.*`
+- `app.rag.*`
 
 ---
 
@@ -317,6 +326,7 @@ Seed them as Spring AI `Document` objects via the `VectorStore` bean, not via JP
 Each document must contain:
 
 * full policy text
+* realistic support-policy wording, not just a single placeholder sentence
 * metadata map with at least:
 
   * `type=policy`
@@ -325,16 +335,16 @@ Each document must contain:
 Use these policy documents:
 
 1. code: `POL-RETURN-30`
-   content: `POL-RETURN-30: Standard returns are accepted within 30 days of delivery.`
+   content: `POL-RETURN-30: Standard returns are accepted within 30 calendar days of the recorded delivery date. Items must be returned in the original packaging with all major accessories, cables, and manuals whenever possible. Returns may be refused if the product shows clear signs of misuse, accidental damage, or missing core components. Once the return is received and inspected, the customer will be notified whether the return has been approved.`
 
 2. code: `POL-DAMAGE-01`
-   content: `POL-DAMAGE-01: Damaged items should be reported within 7 days and are eligible for replacement or refund.`
+   content: `POL-DAMAGE-01: Items that arrive damaged should be reported within 7 calendar days of delivery. Customers should include the order number, a short description of the damage, and photos of the product and packaging when available. Verified shipping damage is eligible for a replacement or refund at no additional cost to the customer. If stock is unavailable, support should offer a refund instead of delaying resolution.`
 
 3. code: `POL-SHIP-DELAY`
-   content: `POL-SHIP-DELAY: If an order is delayed in transit, customers can request support after the latest estimated delivery date.`
+   content: `POL-SHIP-DELAY: If an order is still in transit after the latest estimated delivery date, the customer may contact support for a delivery-status review. Support should first confirm the carrier tracking status and shipping address before opening a lost-package or carrier-delay case. Orders that are marked delivered by the carrier but not received by the customer should be escalated for manual review. Replacements or refunds should not be promised until the carrier review is complete.`
 
 4. code: `POL-REFUND-ETA`
-   content: `POL-REFUND-ETA: Refunds are usually processed within 5 to 7 business days after the return is received.`
+   content: `POL-REFUND-ETA: Refunds are typically processed within 5 to 7 business days after the returned item is received and passes inspection. The refund is issued back to the original payment method used for the order. Banking and card-provider posting times can add several additional business days before the customer sees the funds. If more than 10 business days have passed since refund approval, support should review the refund status and payment reference details.`
 
 ### Seeder behavior
 
@@ -507,7 +517,7 @@ Example response:
   {
     "code": "POL-REFUND-ETA",
     "type": "policy",
-    "excerpt": "POL-REFUND-ETA: Refunds are usually processed within 5 to 7 business days..."
+    "excerpt": "POL-REFUND-ETA: Refunds are typically processed within 5 to 7 business days..."
   }
 ]
 ```
@@ -538,7 +548,7 @@ Responsibilities:
 Add useful, minimal logs:
 
 * startup seeding summary
-* active profile/provider
+* startup configuration summary
 * debug search query
 * maybe number of retrieved docs for chat requests
 
@@ -575,37 +585,38 @@ A stateless RAG support bot using:
 * Spring Boot
 * Spring AI
 * Oracle Vector Store
-* OpenAI or Ollama
+* OpenAI
 
 ### Prerequisites
 
-* Java 21
+* Java 25
 * Maven or Maven Wrapper
-* Oracle Database Free running locally
-* either OpenAI API key
-* or Ollama running locally
+* a container environment such as Docker Desktop, Rancher Desktop, etc., with Docker Compose available
+* Oracle Container Registry access for `container-registry.oracle.com/database/free`
+* OpenAI API key
 
 ### Example Oracle assumptions
 
-* host: `localhost`
-* port: `1521`
+* Docker Compose service: `oracle`
+* image: `container-registry.oracle.com/database/free:latest`
 * service: `FREEPDB1`
+* app user: `shopassist`
+
+For direct SQL access outside Spring Boot, inspect the mapped port with:
+
+```bash
+docker compose port oracle 1521
+```
 
 ### Example startup commands
 
 OpenAI:
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local,openai
+./mvnw spring-boot:run
 ```
 
-Ollama:
-
-```bash
-ollama pull llama3.2
-ollama pull mxbai-embed-large
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local,ollama
-```
+The app startup should automatically start Oracle through Spring Boot Docker Compose support.
 
 ### Example curl commands
 
@@ -653,10 +664,7 @@ The implementation is complete when all of the following are true:
 ./mvnw clean test
 ```
 
-2. The app starts with:
-
-* `local,openai`
-* `local,ollama`
+2. The app starts with the default configuration and automatically starts the Oracle Docker Compose service when Docker is available.
 
 3. `GET /actuator/health` returns healthy.
 
@@ -708,7 +716,7 @@ Avoid:
 
 If easy, also include:
 
-* a small `info` actuator value describing the active AI provider
+* a small `info` actuator value describing the OpenAI model configuration
 * a simple smoke test that verifies the Spring context loads
 * a service-level test with mocks for the debug search endpoint flow
 
@@ -720,20 +728,13 @@ Do not spend a lot of time on testcontainers or complex integration tests for th
 
 Generate the full codebase for this project, not just skeleton files.
 
-The code should be ready to run locally with either:
+The code should be ready to run locally with:
 
 * Oracle + OpenAI
-* or Oracle + Ollama
 
 Keep it tight, practical, and focused on this first video installment.
+This spec is aligned to the current Spring AI setup as of 2026-04-16: Spring AI `2.0.0-M4` is the newest available Spring AI release line, Spring AI `2.x` aligns with Spring Boot `4.x`, and Spring Boot `4.0.5` supports Java `17` through `26`, which keeps Java `25` in the supported range. For local infrastructure, Spring Boot `4.0.5` Docker Compose support auto-discovers `compose.yaml`, can manage the local container lifecycle, and supports custom image names through the `org.springframework.boot.service-connection` label. The Oracle vector-store starter remains `spring-ai-starter-vector-store-oracle`, `QuestionAnswerAdvisor` remains in the vector-store advisor module, and the current provider-selection and property names for this OpenAI-only setup use `spring.ai.model.chat=openai`, `spring.ai.model.embedding=openai`, and the `spring.ai.openai.*` namespace. Oracle’s vector-store config also continues to expose `initialize-schema`, `index-type`, `distance-type`, `dimensions`, and `remove-existing-vector-store-table`.
 
-```
+The local Oracle setup also matches Oracle's current container guidance: Oracle Container Registry currently publishes Oracle AI Database 26ai Free under `container-registry.oracle.com/database/free`, with `:latest` as the current full-image tag. Oracle's official image uses `ORACLE_PWD`, exposes the `FREEPDB1` pluggable database by default, and runs SQL startup scripts from `/opt/oracle/scripts/startup`. The model defaults in the spec also match current docs: Spring AI’s OpenAI chat docs list `gpt-4o-mini` among supported chat model options, OpenAI’s embedding API still exposes `text-embedding-3-small` and `text-embedding-3-large`, Spring AI’s OpenAI embedding config supports `text-embedding-3-small`, and `text-embedding-3-small` defaults to 1536 dimensions.
 
-This spec is aligned to the current Spring AI setup: Spring AI 1.1.4 is the current stable docs track, Spring AI 1.1.x targets Spring Boot 3.5.x, the Oracle vector-store starter is `spring-ai-starter-vector-store-oracle`, `QuestionAnswerAdvisor` lives in the vector-store advisor module, and Spring AI’s current provider-selection and property names use `spring.ai.model.chat`, `spring.ai.model.embedding`, plus the `spring.ai.openai.*` and `spring.ai.ollama.*` namespaces. Oracle’s vector-store config also currently exposes `initialize-schema`, `index-type`, `distance-type`, `dimensions`, and `remove-existing-vector-store-table`. :contentReference[oaicite:0]{index=0}
-
-The model defaults in the spec also match current docs: Spring AI’s OpenAI chat docs list `gpt-4o-mini` among supported chat model options, OpenAI’s embedding API still exposes `text-embedding-3-small` and `text-embedding-3-large`, Spring AI’s OpenAI embedding config supports `text-embedding-3-small`, and `text-embedding-3-small` defaults to 1536 dimensions. On the local path, Spring AI’s current Ollama docs use `spring.ai.ollama.chat.options.model` and `spring.ai.ollama.embedding.options.model`, the Ollama embedding docs default to `mxbai-embed-large`, and Ollama’s `llama3.2` page describes it as suitable for retrieval and summarization tasks. :contentReference[oaicite:1]{index=1}
-
-Oracle’s current docs and product pages support the overall design choice here as well: Oracle AI Vector Search is meant for semantic similarity search, and Oracle AI Database Free/Autonomous AI Database Free currently exposes AI Vector Search so you can keep embeddings and business data in the same Oracle database. :contentReference[oaicite:2]{index=2}
-::contentReference[oaicite:3]{index=3}
-```
-
+Oracle’s current docs and product pages support the overall design choice here as well: Oracle AI Vector Search is meant for semantic similarity search, and Oracle AI Database Free/Autonomous AI Database Free currently exposes AI Vector Search so you can keep embeddings and business data in the same Oracle database. 
