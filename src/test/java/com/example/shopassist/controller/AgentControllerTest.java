@@ -59,6 +59,39 @@ class AgentControllerTest {
     }
 
     @Test
+    void chatRejectsMissingMessage() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
+    void chatRejectsNullMessage() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":null}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
+    void chatRejectsMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
     void chatReturnsBadGatewayForNonTransientAiFailures() throws Exception {
         when(assistantService.answer("How long do refunds take?"))
                 .thenThrow(new NonTransientAiException("bad key"));
