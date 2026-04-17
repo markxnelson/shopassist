@@ -1,0 +1,71 @@
+package com.example.shopassist;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(
+        classes = {ShopAssistApplication.class, TestSupportConfiguration.class},
+        webEnvironment = SpringBootTest.WebEnvironment.MOCK,
+        properties = {
+                "spring.autoconfigure.exclude=" +
+                        "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration," +
+                        "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration," +
+                        "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration," +
+                        "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration," +
+                        "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration," +
+                        "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration," +
+                        "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration," +
+                        "org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration," +
+                        "org.springframework.ai.vectorstore.oracle.autoconfigure.OracleVectorStoreAutoConfiguration"
+        }
+)
+class ShopAssistApplicationWebSmokeTest {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    }
+
+    @Test
+    void actuatorHealthIsAvailable() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void actuatorInfoExposesDemoMetadata() throws Exception {
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopassist.mode").value("stateless-rag"))
+                .andExpect(jsonPath("$.shopassist.chatProvider").value("openai"))
+                .andExpect(jsonPath("$.shopassist.vectorStore").value("oracle"));
+    }
+
+    @Test
+    void seededOrdersEndpointReturnsBootstrappedOrders() throws Exception {
+        mockMvc.perform(get("/api/v1/orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].orderId").value("ORD-1001"));
+    }
+}
