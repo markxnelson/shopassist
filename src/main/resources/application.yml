@@ -10,6 +10,7 @@ spring:
     username: ${APP_USER:shopassist}
     password: ${APP_USER_PASSWORD:ShopAssist123}
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: update
   ai:
