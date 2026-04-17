@@ -1,0 +1,64 @@
+package com.example.shopassist.controller;
+
+import com.example.shopassist.service.AssistantService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class AgentControllerTest {
+
+    private MockMvc mockMvc;
+    private AssistantService assistantService;
+
+    @BeforeEach
+    void setUp() {
+        assistantService = mock(AssistantService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new AgentController(assistantService))
+                .setControllerAdvice(new ApiExceptionHandler())
+                .setValidator(validator())
+                .build();
+    }
+
+    @Test
+    void chatReturnsAnswerPayload() throws Exception {
+        when(assistantService.answer("How long do refunds take?"))
+                .thenReturn("Refunds are typically processed within 5 to 7 business days.");
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"How long do refunds take?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days."))
+                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+    }
+
+    @Test
+    void chatRejectsBlankMessage() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    private LocalValidatorFactoryBean validator() {
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+        return validator;
+    }
+}
