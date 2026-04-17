@@ -1,0 +1,21 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23.26.1-slim
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-Oracle12345}
+      APP_USER: ${APP_USER:-shopassist}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:-ShopAssist123}
+    ports:
+      - "1521"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./compose/oracle/init:/container-entrypoint-initdb.d:ro
+
+volumes:
+  oracle-data:

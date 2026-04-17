@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: shopassist
+  docker:
+    compose:
+      lifecycle-management: start-only
+      readiness:
+        timeout: 5m
+  datasource:
+    username: ${APP_USER:shopassist}
+    password: ${APP_USER_PASSWORD:ShopAssist123}
+  jpa:
+    hibernate:
+      ddl-auto: update
+  ai:
+    model:
+      chat: openai
+      embedding: openai
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+          temperature: 0.2
+      embedding:
+        options:
+          model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+    vectorstore:
+      oracle:
+        initialize-schema: true
+        remove-existing-vector-store-table: true
+        index-type: NONE
+        distance-type: COSINE
+        dimensions: 1536
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  assistant:
+    system-prompt: >
+      You are ShopAssist, a concise and practical support assistant for a demo
+      electronics store. Use retrieved policy context when it is available.
+      Do not invent policy details. Do not invent order details. If the answer
+      is not grounded in the retrieved context, say you do not know. This
+      version of the application does not remember previous conversation
+      history, so do not pretend to remember prior user messages.
+  rag:
+    top-k: 3
