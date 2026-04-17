@@ -4,6 +4,8 @@ import com.example.shopassist.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -28,6 +30,20 @@ public class ApiExceptionHandler {
     })
     public ResponseEntity<ErrorResponse> handleValidationErrors(Exception exception) {
         return ResponseEntity.badRequest().body(new ErrorResponse("Validation failed"));
+    }
+
+    @ExceptionHandler(NonTransientAiException.class)
+    public ResponseEntity<ErrorResponse> handleNonTransientAiError(NonTransientAiException exception, HttpServletRequest request) {
+        logger.error("AI provider request failed for {}", request.getRequestURI(), exception);
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(new ErrorResponse("AI provider request failed"));
+    }
+
+    @ExceptionHandler(TransientAiException.class)
+    public ResponseEntity<ErrorResponse> handleTransientAiError(TransientAiException exception, HttpServletRequest request) {
+        logger.warn("AI provider temporarily unavailable for {}", request.getRequestURI(), exception);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse("AI provider temporarily unavailable"));
     }
 
     @ExceptionHandler(Exception.class)

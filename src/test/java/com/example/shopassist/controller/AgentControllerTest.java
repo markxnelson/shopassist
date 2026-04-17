@@ -3,6 +3,8 @@ package com.example.shopassist.controller;
 import com.example.shopassist.service.AssistantService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -54,6 +56,34 @@ class AgentControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
+    void chatReturnsBadGatewayForNonTransientAiFailures() throws Exception {
+        when(assistantService.answer("How long do refunds take?"))
+                .thenThrow(new NonTransientAiException("bad key"));
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"How long do refunds take?"}
+                                """))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error").value("AI provider request failed"));
+    }
+
+    @Test
+    void chatReturnsServiceUnavailableForTransientAiFailures() throws Exception {
+        when(assistantService.answer("How long do refunds take?"))
+                .thenThrow(new TransientAiException("rate limited"));
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"How long do refunds take?"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("AI provider temporarily unavailable"));
     }
 
     private LocalValidatorFactoryBean validator() {
