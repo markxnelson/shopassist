@@ -90,6 +90,8 @@ Debug vector search:
 curl "http://localhost:8080/api/v1/debug/policies/search?q=refunds"
 ```
 
+This endpoint is useful for validating Oracle vector-store retrieval separately from the chat model response.
+
 Chat:
 
 ```bash
@@ -106,6 +108,11 @@ The chat response shape is:
   "mode": "stateless-rag"
 }
 ```
+
+If the AI provider rejects the request, the API returns a clean JSON error response:
+
+- `502 Bad Gateway` for non-transient upstream failures such as an invalid API key
+- `503 Service Unavailable` for transient upstream failures such as rate limiting or temporary provider issues
 
 ## Statelessness demo
 
