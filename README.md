@@ -8,6 +8,7 @@ It demonstrates:
 - Oracle Vector Store similarity search for policy knowledge
 - a stateless chat endpoint grounded by retrieved policy documents
 - Spring Boot Docker Compose support for local Oracle startup
+- actuator health and demo metadata endpoints for quick verification
 
 ## Demo scope
 
@@ -64,6 +65,18 @@ The default test phase is offline and does not require a live OpenAI API call or
 
 ## Example requests
 
+Health:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+Info:
+
+```bash
+curl http://localhost:8080/actuator/info
+```
+
 Orders:
 
 ```bash
@@ -84,6 +97,15 @@ curl -X POST http://localhost:8080/api/v1/agent/chat \
   -d '{"message":"How long do refunds take?"}'
 ```
 
+The chat response shape is:
+
+```json
+{
+  "answer": "Refunds are typically processed within 5 to 7 business days after the returned item is received and passes inspection.",
+  "mode": "stateless-rag"
+}
+```
+
 ## Statelessness demo
 
 This version does not remember prior requests.
@@ -99,3 +121,11 @@ curl -X POST http://localhost:8080/api/v1/agent/chat \
 ```
 
 The assistant should not behave as if memory exists yet.
+
+## Verification notes
+
+The automated test suite includes:
+
+- isolated Spring Boot context smoke coverage without Oracle or OpenAI
+- Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, and chat
+- controller and service tests with mocks or stubs
