@@ -34,14 +34,14 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(NonTransientAiException.class)
     public ResponseEntity<ErrorResponse> handleNonTransientAiError(NonTransientAiException exception, HttpServletRequest request) {
-        logger.error("AI provider request failed for {}", request.getRequestURI(), exception);
+        logger.error("AI provider request failed for {}: {}", request.getRequestURI(), exception.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(new ErrorResponse("AI provider request failed"));
     }
 
     @ExceptionHandler(TransientAiException.class)
     public ResponseEntity<ErrorResponse> handleTransientAiError(TransientAiException exception, HttpServletRequest request) {
-        logger.warn("AI provider temporarily unavailable for {}", request.getRequestURI(), exception);
+        logger.warn("AI provider temporarily unavailable for {}: {}", request.getRequestURI(), exception.getMessage());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new ErrorResponse("AI provider temporarily unavailable"));
     }
