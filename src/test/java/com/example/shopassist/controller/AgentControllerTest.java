@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -45,6 +46,22 @@ class AgentControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days."))
                 .andExpect(jsonPath("$.mode").value("stateless-rag"));
+    }
+
+    @Test
+    void chatTrimsMessageBeforeCallingAssistantService() throws Exception {
+        when(assistantService.answer("How long do refunds take?"))
+                .thenReturn("Refunds are typically processed within 5 to 7 business days.");
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"  How long do refunds take?  "}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days."));
+
+        verify(assistantService).answer("How long do refunds take?");
     }
 
     @Test

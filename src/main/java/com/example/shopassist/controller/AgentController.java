@@ -21,6 +21,19 @@ public class AgentController {
 
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        return new ChatResponse(assistantService.answer(request.message()), "stateless-rag");
+        return new ChatResponse(assistantService.answer(sanitizeMessage(request.message())), "stateless-rag");
+    }
+
+    private String sanitizeMessage(String message) {
+        if (message == null) {
+            throw new InvalidRequestException("Message must not be blank");
+        }
+
+        String sanitizedMessage = message.trim();
+        if (sanitizedMessage.isEmpty()) {
+            throw new InvalidRequestException("Message must not be blank");
+        }
+
+        return sanitizedMessage;
     }
 }
