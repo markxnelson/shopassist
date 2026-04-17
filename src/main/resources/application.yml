@@ -18,7 +18,7 @@ spring:
       chat: openai
       embedding: openai
     openai:
-      api-key: ${OPENAI_API_KEY}
+      api-key: ${OPENAI_API_KEY:}
       chat:
         options:
           model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}

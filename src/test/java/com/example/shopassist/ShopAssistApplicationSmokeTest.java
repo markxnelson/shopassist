@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         classes = {ShopAssistApplication.class, TestSupportConfiguration.class},
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
+                "spring.ai.openai.api-key=test-key",
                 "spring.autoconfigure.exclude=" +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration," +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration," +

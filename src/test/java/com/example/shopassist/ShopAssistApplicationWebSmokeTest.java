@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         classes = {ShopAssistApplication.class, TestSupportConfiguration.class},
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
+                "spring.ai.openai.api-key=test-key",
                 "spring.autoconfigure.exclude=" +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration," +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration," +
