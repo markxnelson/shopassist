@@ -63,6 +63,28 @@ class DebugSearchControllerTest {
         verify(policySearchService).search("damaged package", 10);
     }
 
+    @Test
+    void searchRaisesTopKToOneWhenZeroIsRequested() throws Exception {
+        when(policySearchService.search(eq("refund"), eq(1)))
+                .thenReturn(List.of(new DebugSearchResult("POL-REFUND-ETA", "policy", "Refunds are typically processed...")));
+
+        mockMvc.perform(get("/api/v1/debug/policies/search")
+                        .param("q", "refund")
+                        .param("topK", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("POL-REFUND-ETA"));
+
+        verify(policySearchService).search("refund", 1);
+    }
+
+    @Test
+    void searchRejectsBlankQuery() throws Exception {
+        mockMvc.perform(get("/api/v1/debug/policies/search")
+                        .param("q", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
     private LocalValidatorFactoryBean validator() {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();

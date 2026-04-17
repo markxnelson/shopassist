@@ -30,7 +30,7 @@ public class DebugSearchController {
             @RequestParam("q") @NotBlank String query,
             @RequestParam(name = "topK", required = false) Integer requestedTopK
     ) {
-        return policySearchService.search(query, sanitizeTopK(requestedTopK));
+        return policySearchService.search(sanitizeQuery(query), sanitizeTopK(requestedTopK));
     }
 
     private int sanitizeTopK(Integer requestedTopK) {
@@ -41,5 +41,18 @@ public class DebugSearchController {
             return 1;
         }
         return Math.min(requestedTopK, MAX_TOP_K);
+    }
+
+    private String sanitizeQuery(String query) {
+        if (query == null) {
+            throw new InvalidRequestException("Query must not be blank");
+        }
+
+        String sanitizedQuery = query.trim();
+        if (sanitizedQuery.isEmpty()) {
+            throw new InvalidRequestException("Query must not be blank");
+        }
+
+        return sanitizedQuery;
     }
 }

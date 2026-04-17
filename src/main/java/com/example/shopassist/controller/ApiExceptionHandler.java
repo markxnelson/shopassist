@@ -26,7 +26,8 @@ public class ApiExceptionHandler {
             HandlerMethodValidationException.class,
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class
+            MethodArgumentTypeMismatchException.class,
+            InvalidRequestException.class
     })
     public ResponseEntity<ErrorResponse> handleValidationErrors(Exception exception) {
         return ResponseEntity.badRequest().body(new ErrorResponse("Validation failed"));
