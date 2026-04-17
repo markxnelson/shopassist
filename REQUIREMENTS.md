@@ -131,7 +131,7 @@ Requirements:
 - mount `compose/oracle/init` to `/container-entrypoint-initdb.d`
 - prefer an ephemeral host port mapping for `1521` and let Spring Boot discover it through the service connection
 - use a named volume so Oracle data survives container recreation
-- include a health check so Spring Boot can wait for Oracle readiness
+- include a health check using `healthcheck.sh` so Spring Boot can wait for Oracle readiness
 - allow enough startup/readiness time for first-run database initialization
 
 Oracle container defaults:
@@ -192,6 +192,8 @@ Put the full default application configuration here:
 - `spring.ai.openai.chat.options.temperature=0.2`
 - `spring.ai.openai.embedding.options.model=${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}`
 - `spring.ai.vectorstore.oracle.dimensions=1536`
+- `app.assistant.system-prompt=<configured prompt text>`
+- `app.rag.top-k=3`
 
 Because this is a demo application, it is acceptable for the single default `application.yml` to include local-development Docker Compose settings and local deterministic vector-store settings together.
 Call that out clearly in the implementation and README so the combined config is understood as a demo-oriented convenience.
@@ -364,6 +366,9 @@ Requirements:
 * seed policy documents into the vector store on startup
 * log what was seeded
 * keep startup deterministic for local development
+* use `CommandLineRunner` or `ApplicationRunner`
+* orders should be seeded idempotently
+* vector policy documents should be reseeded on each startup in local mode because the vector-store table is recreated
 
 Because local config drops the vector-store table on startup, it is okay for vector documents to be reseeded every run in local mode.
 
@@ -380,6 +385,7 @@ Requirements:
 * tests must not require a running Oracle container
 * use mocks or stubs for AI interactions in tests
 * prefer unit tests, slice tests, and a simple context-load smoke test for this first pass
+* if a Spring context-load test is used, stub or disable OpenAI- and datasource-dependent beans/properties as needed so the test remains self-contained
 
 Do not require Docker Compose or Oracle startup as part of the default Maven test phase.
 
