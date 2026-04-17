@@ -85,6 +85,22 @@ class DebugSearchControllerTest {
                 .andExpect(jsonPath("$.error").value("Validation failed"));
     }
 
+    @Test
+    void searchRejectsMissingQuery() throws Exception {
+        mockMvc.perform(get("/api/v1/debug/policies/search"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
+    void searchRejectsNonNumericTopK() throws Exception {
+        mockMvc.perform(get("/api/v1/debug/policies/search")
+                        .param("q", "refund")
+                        .param("topK", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
     private LocalValidatorFactoryBean validator() {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
