@@ -42,4 +42,35 @@ class PolicySearchServiceTest {
             assertThat(result.excerpt()).startsWith("POL-REFUND-ETA:");
         });
     }
+
+    @Test
+    void searchTruncatesLongDocumentsAndToleratesMissingMetadata() {
+        VectorStore vectorStore = mock(VectorStore.class);
+        when(vectorStore.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of(Document.builder()
+                        .text("X".repeat(200))
+                        .metadata(Map.of())
+                        .build()));
+
+        PolicySearchService policySearchService = new PolicySearchService(vectorStore);
+
+        List<DebugSearchResult> results = policySearchService.search("policy", 2);
+
+        assertThat(results).singleElement().satisfies(result -> {
+            assertThat(result.code()).isNull();
+            assertThat(result.type()).isNull();
+            assertThat(result.excerpt()).hasSize(160);
+            assertThat(result.excerpt()).endsWith("...");
+        });
+    }
+
+    @Test
+    void searchReturnsEmptyListWhenVectorStoreReturnsNull() {
+        VectorStore vectorStore = mock(VectorStore.class);
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(null);
+
+        PolicySearchService policySearchService = new PolicySearchService(vectorStore);
+
+        assertThat(policySearchService.search("policy", 2)).isEmpty();
+    }
 }

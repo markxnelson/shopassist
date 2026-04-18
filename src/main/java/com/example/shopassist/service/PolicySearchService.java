@@ -9,6 +9,8 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class PolicySearchService {
@@ -25,12 +27,13 @@ public class PolicySearchService {
     public List<DebugSearchResult> search(String query, int topK) {
         logger.info("Running policy similarity search for query='{}' with topK={}", query, topK);
 
-        List<DebugSearchResult> results = vectorStore.similaritySearch(
-                        SearchRequest.builder()
-                                .query(query)
-                                .topK(topK)
-                                .build()
-                )
+        List<DebugSearchResult> results = Optional.ofNullable(vectorStore.similaritySearch(
+                                SearchRequest.builder()
+                                        .query(query)
+                                        .topK(topK)
+                                        .build()
+                        ))
+                .orElseGet(List::of)
                 .stream()
                 .map(this::mapDocument)
                 .toList();
@@ -40,9 +43,10 @@ public class PolicySearchService {
     }
 
     private DebugSearchResult mapDocument(Document document) {
+        Map<String, Object> metadata = document.getMetadata();
         return new DebugSearchResult(
-                asString(document.getMetadata().get("code")),
-                asString(document.getMetadata().get("type")),
+                metadataValue(metadata, "code"),
+                metadataValue(metadata, "type"),
                 excerpt(document.getText())
         );
     }
@@ -57,5 +61,12 @@ public class PolicySearchService {
 
     private String asString(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    private String metadataValue(Map<String, Object> metadata, String key) {
+        if (metadata == null) {
+            return null;
+        }
+        return asString(metadata.get(key));
     }
 }
