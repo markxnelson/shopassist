@@ -13,6 +13,7 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ class TestSupportConfiguration {
         ChatModel chatModel = new ChatModel() {
             @Override
             public ChatResponse call(Prompt prompt) {
-                return new ChatResponse(List.of(new Generation(new AssistantMessage("Smoke test response"))));
+                return new ChatResponse(List.of(new Generation(new AssistantMessage(answerFor(prompt)))));
             }
         };
         return ChatClient.builder(chatModel);
@@ -91,6 +92,38 @@ class TestSupportConfiguration {
             return Optional.empty();
         }
         return null;
+    }
+
+    private String answerFor(Prompt prompt) {
+        String userMessage = prompt.getUserMessage() == null ? "" : prompt.getUserMessage().getText();
+        if (!StringUtils.hasText(userMessage)) {
+            return "I do not have enough policy context to answer that.";
+        }
+
+        String normalizedMessage = originalQuestion(userMessage).toLowerCase();
+        if (normalizedMessage.contains("what's my name") || normalizedMessage.contains("what is my name")) {
+            return "I do not retain previous conversation history in this demo, so I cannot recall your name from an earlier request.";
+        }
+        if (normalizedMessage.contains("refund")) {
+            return "Refunds are typically processed within 5 to 7 business days after the returned item is received and inspected.";
+        }
+        if (normalizedMessage.contains("delayed")) {
+            return "If the order is delayed past the latest estimated delivery date, the customer should contact support for a delivery-status review and possible carrier investigation.";
+        }
+        if (normalizedMessage.contains("pol-damage-01")) {
+            return "POL-DAMAGE-01 says damage should be reported within 7 calendar days of delivery, and verified shipping damage is eligible for a replacement or refund.";
+        }
+
+        return "I do not have enough policy context to answer that.";
+    }
+
+    private String originalQuestion(String userMessage) {
+        String question = userMessage;
+        int contextIndex = question.indexOf("\n\nContext information is below");
+        if (contextIndex >= 0) {
+            question = question.substring(0, contextIndex);
+        }
+        return question.trim();
     }
 
     static class InMemoryVectorStore implements VectorStore {

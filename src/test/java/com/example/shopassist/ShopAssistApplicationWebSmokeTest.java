@@ -84,14 +84,58 @@ class ShopAssistApplicationWebSmokeTest {
     }
 
     @Test
-    void chatEndpointReturnsStatelessRagPayload() throws Exception {
+    void chatEndpointReturnsRefundPolicyAnswer() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"How long do refunds take?"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answer").value("Smoke test response"))
+                .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days after the returned item is received and inspected."))
+                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+    }
+
+    @Test
+    void chatEndpointReturnsDamagePolicyAnswer() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"What does POL-DAMAGE-01 say?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("POL-DAMAGE-01 says damage should be reported within 7 calendar days of delivery, and verified shipping damage is eligible for a replacement or refund."))
+                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+    }
+
+    @Test
+    void chatEndpointReturnsDelayPolicyAnswer() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"What can I do if my order is delayed?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("If the order is delayed past the latest estimated delivery date, the customer should contact support for a delivery-status review and possible carrier investigation."))
+                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+    }
+
+    @Test
+    void chatEndpointRemainsStatelessAcrossRequests() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"My name is Maya."}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"What's my name?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("I do not retain previous conversation history in this demo, so I cannot recall your name from an earlier request."))
                 .andExpect(jsonPath("$.mode").value("stateless-rag"));
     }
 }

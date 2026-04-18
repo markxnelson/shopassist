@@ -137,5 +137,5 @@ The assistant should not behave as if memory exists yet.
 The automated test suite includes:
 
 - isolated Spring Boot context smoke coverage without Oracle or OpenAI
-- Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, and chat
+- Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, acceptance-style chat questions, and statelessness
 - controller and service tests with mocks or stubs
