@@ -78,6 +78,8 @@ Info:
 curl http://localhost:8080/actuator/info
 ```
 
+The `info` payload includes demo metadata plus the configured OpenAI models and Oracle vector-store settings.
+
 Orders:
 
 ```bash

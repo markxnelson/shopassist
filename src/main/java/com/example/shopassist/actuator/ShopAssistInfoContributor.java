@@ -13,15 +13,21 @@ public class ShopAssistInfoContributor implements InfoContributor {
     private final RagProperties ragProperties;
     private final String chatModel;
     private final String embeddingModel;
+    private final String vectorIndexType;
+    private final String vectorDistanceType;
 
     public ShopAssistInfoContributor(
             RagProperties ragProperties,
             @org.springframework.beans.factory.annotation.Value("${spring.ai.openai.chat.options.model}") String chatModel,
-            @org.springframework.beans.factory.annotation.Value("${spring.ai.openai.embedding.options.model}") String embeddingModel
+            @org.springframework.beans.factory.annotation.Value("${spring.ai.openai.embedding.options.model}") String embeddingModel,
+            @org.springframework.beans.factory.annotation.Value("${spring.ai.vectorstore.oracle.index-type}") String vectorIndexType,
+            @org.springframework.beans.factory.annotation.Value("${spring.ai.vectorstore.oracle.distance-type}") String vectorDistanceType
     ) {
         this.ragProperties = ragProperties;
         this.chatModel = chatModel;
         this.embeddingModel = embeddingModel;
+        this.vectorIndexType = vectorIndexType;
+        this.vectorDistanceType = vectorDistanceType;
     }
 
     @Override
@@ -33,6 +39,8 @@ public class ShopAssistInfoContributor implements InfoContributor {
                 "chatModel", chatModel,
                 "embeddingModel", embeddingModel,
                 "vectorStore", "oracle",
+                "vectorIndexType", vectorIndexType,
+                "vectorDistanceType", vectorDistanceType,
                 "ragTopK", ragProperties.topK()
         ));
     }

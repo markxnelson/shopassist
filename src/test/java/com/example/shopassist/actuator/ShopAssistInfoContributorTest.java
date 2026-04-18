@@ -15,7 +15,9 @@ class ShopAssistInfoContributorTest {
         ShopAssistInfoContributor contributor = new ShopAssistInfoContributor(
                 new RagProperties(3),
                 "gpt-4o-mini",
-                "text-embedding-3-small"
+                "text-embedding-3-small",
+                "NONE",
+                "COSINE"
         );
 
         Info.Builder builder = new Info.Builder();
@@ -28,6 +30,8 @@ class ShopAssistInfoContributorTest {
                 .containsEntry("chatModel", "gpt-4o-mini")
                 .containsEntry("embeddingModel", "text-embedding-3-small")
                 .containsEntry("vectorStore", "oracle")
+                .containsEntry("vectorIndexType", "NONE")
+                .containsEntry("vectorDistanceType", "COSINE")
                 .containsEntry("ragTopK", 3);
     }
 }

@@ -61,7 +61,9 @@ class ShopAssistApplicationWebSmokeTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shopassist.mode").value("stateless-rag"))
                 .andExpect(jsonPath("$.shopassist.chatProvider").value("openai"))
-                .andExpect(jsonPath("$.shopassist.vectorStore").value("oracle"));
+                .andExpect(jsonPath("$.shopassist.vectorStore").value("oracle"))
+                .andExpect(jsonPath("$.shopassist.vectorIndexType").value("NONE"))
+                .andExpect(jsonPath("$.shopassist.vectorDistanceType").value("COSINE"));
     }
 
     @Test
