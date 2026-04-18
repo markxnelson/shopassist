@@ -8,6 +8,8 @@ import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvi
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class AssistantService {
@@ -27,14 +29,29 @@ public class AssistantService {
                 .chatClientResponse();
 
         logger.info("Assistant chat completed with {} retrieved policy documents", retrievedDocumentCount(response));
-        return response.chatResponse().getResult().getOutput().getText();
+        return assistantText(response);
     }
 
     private int retrievedDocumentCount(ChatClientResponse response) {
-        Object retrievedDocuments = response.context().get(QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS);
+        Map<String, Object> context = response == null ? null : response.context();
+        if (context == null) {
+            return 0;
+        }
+
+        Object retrievedDocuments = context.get(QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS);
         if (retrievedDocuments instanceof List<?> documents) {
             return documents.size();
         }
         return 0;
+    }
+
+    private String assistantText(ChatClientResponse response) {
+        return Optional.ofNullable(response)
+                .map(ChatClientResponse::chatResponse)
+                .map(chatResponse -> chatResponse.getResult())
+                .map(result -> result.getOutput())
+                .map(output -> output.getText())
+                .filter(text -> !text.isBlank())
+                .orElseThrow(() -> new IllegalStateException("AI provider returned an empty assistant response"));
     }
 }
