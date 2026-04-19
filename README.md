@@ -79,6 +79,7 @@ curl http://localhost:8080/actuator/info
 ```
 
 The `info` payload includes demo metadata plus the configured OpenAI models and Oracle vector-store settings.
+In this demo it includes fields such as `demo`, `mode`, `chatProvider`, `chatModel`, `embeddingModel`, `vectorStore`, `vectorIndexType`, `vectorDistanceType`, and `ragTopK`.
 
 Orders:
 

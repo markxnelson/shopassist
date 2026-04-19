@@ -59,11 +59,15 @@ class ShopAssistApplicationWebSmokeTest {
     void actuatorInfoExposesDemoMetadata() throws Exception {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopassist.demo").value(true))
                 .andExpect(jsonPath("$.shopassist.mode").value("stateless-rag"))
                 .andExpect(jsonPath("$.shopassist.chatProvider").value("openai"))
+                .andExpect(jsonPath("$.shopassist.chatModel").value("gpt-4o-mini"))
+                .andExpect(jsonPath("$.shopassist.embeddingModel").value("text-embedding-3-small"))
                 .andExpect(jsonPath("$.shopassist.vectorStore").value("oracle"))
                 .andExpect(jsonPath("$.shopassist.vectorIndexType").value("NONE"))
-                .andExpect(jsonPath("$.shopassist.vectorDistanceType").value("COSINE"));
+                .andExpect(jsonPath("$.shopassist.vectorDistanceType").value("COSINE"))
+                .andExpect(jsonPath("$.shopassist.ragTopK").value(3));
     }
 
     @Test
