@@ -73,4 +73,23 @@ class PolicySearchServiceTest {
 
         assertThat(policySearchService.search("policy", 2)).isEmpty();
     }
+
+    @Test
+    void searchUnwrapsQuotedMetadataValuesFromVectorStore() {
+        VectorStore vectorStore = mock(VectorStore.class);
+        when(vectorStore.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of(Document.builder()
+                        .text("POL-REFUND-ETA: Refunds are typically processed within 5 to 7 business days.")
+                        .metadata(Map.of("code", "\"POL-REFUND-ETA\"", "type", "\"policy\""))
+                        .build()));
+
+        PolicySearchService policySearchService = new PolicySearchService(vectorStore);
+
+        List<DebugSearchResult> results = policySearchService.search("refund", 3);
+
+        assertThat(results).singleElement().satisfies(result -> {
+            assertThat(result.code()).isEqualTo("POL-REFUND-ETA");
+            assertThat(result.type()).isEqualTo("policy");
+        });
+    }
 }

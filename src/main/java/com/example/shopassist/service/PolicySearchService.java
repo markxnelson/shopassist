@@ -60,7 +60,18 @@ public class PolicySearchService {
     }
 
     private String asString(Object value) {
-        return value == null ? null : value.toString();
+        if (value == null) {
+            return null;
+        }
+
+        String stringValue = value.toString().trim();
+        if (stringValue.length() >= 2 && stringValue.startsWith("\"") && stringValue.endsWith("\"")) {
+            return stringValue.substring(1, stringValue.length() - 1)
+                    .replace("\\\"", "\"")
+                    .replace("\\\\", "\\");
+        }
+
+        return stringValue;
     }
 
     private String metadataValue(Map<String, Object> metadata, String key) {
