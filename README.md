@@ -112,6 +112,18 @@ The chat response shape is:
 }
 ```
 
+Additional acceptance-style chat examples:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"What does POL-DAMAGE-01 say?"}'
+
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"What can I do if my order is delayed?"}'
+```
+
 If the AI provider rejects the request, the API returns a clean JSON error response:
 
 - `502 Bad Gateway` for non-transient upstream failures such as an invalid API key
@@ -140,3 +152,14 @@ The automated test suite includes:
 - isolated Spring Boot context smoke coverage without Oracle or OpenAI
 - Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, acceptance-style chat questions, and statelessness
 - controller and service tests with mocks or stubs
+
+Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are available:
+
+- start the app with `./mvnw spring-boot:run`
+- confirm `GET /actuator/health` returns `UP`
+- confirm `GET /api/v1/orders` returns the four seeded orders
+- confirm `GET /api/v1/debug/policies/search?q=refund` returns refund-related policy documents
+- ask `How long do refunds take?`
+- ask `What does POL-DAMAGE-01 say?`
+- ask `What can I do if my order is delayed?`
+- run the statelessness demo with `My name is Maya.` followed by `What's my name?`
