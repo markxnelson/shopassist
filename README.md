@@ -55,6 +55,8 @@ export OPENAI_API_KEY=your-key-here
 
 On startup, Spring Boot should automatically start the local Oracle container through Docker Compose.
 Because policy documents are embedded during startup, the application requires a valid OpenAI API key to finish booting successfully.
+If `OPENAI_API_KEY` is missing, startup fails fast before the app finishes booting.
+If the key is present but invalid, the app may still reach Oracle successfully and then fail later when generating embeddings for the seeded policy documents.
 
 ## Running tests
 
