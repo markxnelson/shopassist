@@ -1,7 +1,9 @@
 package com.example.shopassist.config;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -15,6 +17,7 @@ public class ChatClientConfig {
     @Bean
     public ChatClient chatClient(
             ChatClient.Builder chatClientBuilder,
+            ChatMemory chatMemory,
             VectorStore vectorStore,
             AssistantProperties assistantProperties,
             RagProperties ragProperties
@@ -27,7 +30,10 @@ public class ChatClientConfig {
 
         return chatClientBuilder
                 .defaultSystem(assistantProperties.systemPrompt())
-                .defaultAdvisors(questionAnswerAdvisor)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
+                        questionAnswerAdvisor
+                )
                 .build();
     }
 }

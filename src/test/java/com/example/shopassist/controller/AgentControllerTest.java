@@ -34,10 +34,11 @@ class AgentControllerTest {
 
     @Test
     void chatReturnsAnswerPayload() throws Exception {
-        when(assistantService.answer("How long do refunds take?"))
+        when(assistantService.answer("demo-1", "How long do refunds take?"))
                 .thenReturn("Refunds are typically processed within 5 to 7 business days.");
 
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"How long do refunds take?"}
@@ -45,15 +46,16 @@ class AgentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days."))
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
     }
 
     @Test
-    void chatTrimsMessageBeforeCallingAssistantService() throws Exception {
-        when(assistantService.answer("How long do refunds take?"))
+    void chatTrimsMessageAndConversationIdBeforeCallingAssistantService() throws Exception {
+        when(assistantService.answer("demo-1", "How long do refunds take?"))
                 .thenReturn("Refunds are typically processed within 5 to 7 business days.");
 
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "  demo-1  ")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"  How long do refunds take?  "}
@@ -61,12 +63,13 @@ class AgentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days."));
 
-        verify(assistantService).answer("How long do refunds take?");
+        verify(assistantService).answer("demo-1", "How long do refunds take?");
     }
 
     @Test
     void chatRejectsBlankMessage() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"   "}
@@ -78,6 +81,7 @@ class AgentControllerTest {
     @Test
     void chatRejectsMissingMessage() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {}
@@ -89,6 +93,7 @@ class AgentControllerTest {
     @Test
     void chatRejectsNullMessage() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":null}
@@ -100,6 +105,7 @@ class AgentControllerTest {
     @Test
     void chatRejectsMalformedJson() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":
@@ -109,11 +115,35 @@ class AgentControllerTest {
     }
 
     @Test
+    void chatRejectsMissingConversationId() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"How long do refunds take?"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
+    void chatRejectsBlankConversationId() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "   ")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"How long do refunds take?"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"));
+    }
+
+    @Test
     void chatReturnsBadGatewayForNonTransientAiFailures() throws Exception {
-        when(assistantService.answer("How long do refunds take?"))
+        when(assistantService.answer("demo-1", "How long do refunds take?"))
                 .thenThrow(new NonTransientAiException("bad key"));
 
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"How long do refunds take?"}
@@ -124,10 +154,11 @@ class AgentControllerTest {
 
     @Test
     void chatReturnsServiceUnavailableForTransientAiFailures() throws Exception {
-        when(assistantService.answer("How long do refunds take?"))
+        when(assistantService.answer("demo-1", "How long do refunds take?"))
                 .thenThrow(new TransientAiException("rate limited"));
 
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "demo-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"How long do refunds take?"}

@@ -33,6 +33,11 @@ spring:
         index-type: NONE
         distance-type: COSINE
         dimensions: 1536
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: always
 
 management:
   endpoints:
@@ -45,9 +50,12 @@ app:
     system-prompt: >
       You are ShopAssist, a concise and practical support assistant for a demo
       electronics store. Use retrieved policy context when it is available.
-      Do not invent policy details. Do not invent order details. If the answer
-      is not grounded in the retrieved context, say you do not know. This
-      version of the application does not remember previous conversation
-      history, so do not pretend to remember prior user messages.
+      Use prior messages only when they are available through the active
+      conversation ID. Do not invent policy details. Do not invent order
+      details. If the answer is not grounded in retrieved context or current
+      conversation history, say you do not know. Do not share memory across
+      conversation IDs.
   rag:
     top-k: 3
+  memory:
+    max-messages: 100

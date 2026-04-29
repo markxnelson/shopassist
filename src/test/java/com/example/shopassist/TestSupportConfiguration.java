@@ -3,6 +3,9 @@ package com.example.shopassist;
 import com.example.shopassist.model.CustomerOrder;
 import com.example.shopassist.repository.CustomerOrderRepository;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -40,6 +43,14 @@ class TestSupportConfiguration {
     @Bean
     VectorStore vectorStore() {
         return new InMemoryVectorStore();
+    }
+
+    @Bean
+    ChatMemory chatMemory() {
+        return MessageWindowChatMemory.builder()
+                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+                .maxMessages(100)
+                .build();
     }
 
     @Bean
@@ -102,7 +113,10 @@ class TestSupportConfiguration {
 
         String normalizedMessage = originalQuestion(userMessage).toLowerCase();
         if (normalizedMessage.contains("what's my name") || normalizedMessage.contains("what is my name")) {
-            return "I do not retain previous conversation history in this demo, so I cannot recall your name from an earlier request.";
+            if (prompt.getContents().toLowerCase().contains("my name is maya")) {
+                return "Your name is Maya.";
+            }
+            return "I do not know your name from the current conversation.";
         }
         if (normalizedMessage.contains("refund")) {
             return "Refunds are typically processed within 5 to 7 business days after the returned item is received and inspected.";

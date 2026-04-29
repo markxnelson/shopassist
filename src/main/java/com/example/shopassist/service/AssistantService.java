@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,13 +23,18 @@ public class AssistantService {
         this.chatClient = chatClient;
     }
 
-    public String answer(String message) {
+    public String answer(String conversationId, String message) {
         ChatClientResponse response = chatClient.prompt()
                 .user(message)
+                .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .call()
                 .chatClientResponse();
 
-        logger.info("Assistant chat completed with {} retrieved policy documents", retrievedDocumentCount(response));
+        logger.info(
+                "Assistant chat completed for conversationId={} with {} retrieved policy documents",
+                conversationId,
+                retrievedDocumentCount(response)
+        );
         return assistantText(response);
     }
 

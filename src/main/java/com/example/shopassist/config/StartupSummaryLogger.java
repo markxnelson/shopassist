@@ -14,6 +14,7 @@ public class StartupSummaryLogger implements ApplicationRunner {
 
     private final String applicationName;
     private final RagProperties ragProperties;
+    private final MemoryProperties memoryProperties;
     private final String chatModel;
     private final String embeddingModel;
     private final String composeLifecycleManagement;
@@ -23,6 +24,7 @@ public class StartupSummaryLogger implements ApplicationRunner {
     public StartupSummaryLogger(
             @Value("${spring.application.name}") String applicationName,
             RagProperties ragProperties,
+            MemoryProperties memoryProperties,
             @Value("${spring.ai.openai.chat.options.model}") String chatModel,
             @Value("${spring.ai.openai.embedding.options.model}") String embeddingModel,
             @Value("${spring.docker.compose.lifecycle-management}") String composeLifecycleManagement,
@@ -31,6 +33,7 @@ public class StartupSummaryLogger implements ApplicationRunner {
     ) {
         this.applicationName = applicationName;
         this.ragProperties = ragProperties;
+        this.memoryProperties = memoryProperties;
         this.chatModel = chatModel;
         this.embeddingModel = embeddingModel;
         this.composeLifecycleManagement = composeLifecycleManagement;
@@ -41,11 +44,12 @@ public class StartupSummaryLogger implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         logger.info(
-                "Startup config: appName={}, mode=stateless-rag, chatModel={}, embeddingModel={}, ragTopK={}, vectorStore=oracle, vectorIndexType={}, vectorDistanceType={}, composeLifecycleManagement={}",
+                "Startup config: appName={}, mode=stateful-rag, chatModel={}, embeddingModel={}, ragTopK={}, memoryMaxMessages={}, vectorStore=oracle, vectorIndexType={}, vectorDistanceType={}, composeLifecycleManagement={}",
                 applicationName,
                 chatModel,
                 embeddingModel,
                 ragProperties.topK(),
+                memoryProperties.maxMessages(),
                 vectorIndexType,
                 vectorDistanceType,
                 composeLifecycleManagement

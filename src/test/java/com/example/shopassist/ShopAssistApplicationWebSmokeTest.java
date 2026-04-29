@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
                 "spring.ai.openai.api-key=test-key",
+                "spring.main.allow-bean-definition-overriding=true",
                 "spring.autoconfigure.exclude=" +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration," +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration," +
@@ -33,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration," +
-                        "org.springframework.ai.vectorstore.oracle.autoconfigure.OracleVectorStoreAutoConfiguration"
+                        "org.springframework.ai.vectorstore.oracle.autoconfigure.OracleVectorStoreAutoConfiguration," +
+                        "org.springframework.ai.model.chat.memory.repository.jdbc.autoconfigure.JdbcChatMemoryRepositoryAutoConfiguration"
         }
 )
 class ShopAssistApplicationWebSmokeTest {
@@ -60,14 +62,15 @@ class ShopAssistApplicationWebSmokeTest {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shopassist.demo").value(true))
-                .andExpect(jsonPath("$.shopassist.mode").value("stateless-rag"))
+                .andExpect(jsonPath("$.shopassist.mode").value("stateful-rag"))
                 .andExpect(jsonPath("$.shopassist.chatProvider").value("openai"))
                 .andExpect(jsonPath("$.shopassist.chatModel").value("gpt-4o-mini"))
                 .andExpect(jsonPath("$.shopassist.embeddingModel").value("text-embedding-3-small"))
                 .andExpect(jsonPath("$.shopassist.vectorStore").value("oracle"))
                 .andExpect(jsonPath("$.shopassist.vectorIndexType").value("NONE"))
                 .andExpect(jsonPath("$.shopassist.vectorDistanceType").value("COSINE"))
-                .andExpect(jsonPath("$.shopassist.ragTopK").value(3));
+                .andExpect(jsonPath("$.shopassist.ragTopK").value(3))
+                .andExpect(jsonPath("$.shopassist.memoryMaxMessages").value(100));
     }
 
     @Test
@@ -90,56 +93,101 @@ class ShopAssistApplicationWebSmokeTest {
     @Test
     void chatEndpointReturnsRefundPolicyAnswer() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "policy-refund")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"How long do refunds take?"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("Refunds are typically processed within 5 to 7 business days after the returned item is received and inspected."))
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
     }
 
     @Test
     void chatEndpointReturnsDamagePolicyAnswer() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "policy-damage")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"What does POL-DAMAGE-01 say?"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("POL-DAMAGE-01 says damage should be reported within 7 calendar days of delivery, and verified shipping damage is eligible for a replacement or refund."))
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
     }
 
     @Test
     void chatEndpointReturnsDelayPolicyAnswer() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "policy-delay")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"What can I do if my order is delayed?"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("If the order is delayed past the latest estimated delivery date, the customer should contact support for a delivery-status review and possible carrier investigation."))
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
     }
 
     @Test
-    void chatEndpointRemainsStatelessAcrossRequests() throws Exception {
+    void chatEndpointRemembersWithinSameConversation() throws Exception {
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "memory-same")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"My name is Maya."}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
 
         mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "memory-same")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"What's my name?"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answer").value("I do not retain previous conversation history in this demo, so I cannot recall your name from an earlier request."))
-                .andExpect(jsonPath("$.mode").value("stateless-rag"));
+                .andExpect(jsonPath("$.answer").value("Your name is Maya."))
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
+    }
+
+    @Test
+    void chatEndpointIsolatesMemoryAcrossConversations() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "memory-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"My name is Maya."}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "memory-b")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"What's my name?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("I do not know your name from the current conversation."))
+                .andExpect(jsonPath("$.mode").value("stateful-rag"));
+    }
+
+    @Test
+    void debugMemoryReturnsStoredConversationMessages() throws Exception {
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Conversation-Id", "debug-memory")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"My name is Maya."}
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/debug/memory").param("conversationId", "debug-memory"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].role").value("USER"))
+                .andExpect(jsonPath("$[0].text").value("My name is Maya."))
+                .andExpect(jsonPath("$[1].role").value("ASSISTANT"));
     }
 }

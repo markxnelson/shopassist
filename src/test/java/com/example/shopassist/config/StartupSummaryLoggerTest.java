@@ -17,6 +17,7 @@ class StartupSummaryLoggerTest {
         StartupSummaryLogger startupSummaryLogger = new StartupSummaryLogger(
                 "shopassist",
                 new RagProperties(3),
+                new MemoryProperties(100),
                 "gpt-4o-mini",
                 "text-embedding-3-small",
                 "start-only",
@@ -44,10 +45,11 @@ class StartupSummaryLoggerTest {
 
         assertThat(appender.list).singleElement().satisfies(event -> {
             assertThat(event.getFormattedMessage()).contains("appName=shopassist");
-            assertThat(event.getFormattedMessage()).contains("mode=stateless-rag");
+            assertThat(event.getFormattedMessage()).contains("mode=stateful-rag");
             assertThat(event.getFormattedMessage()).contains("chatModel=gpt-4o-mini");
             assertThat(event.getFormattedMessage()).contains("embeddingModel=text-embedding-3-small");
             assertThat(event.getFormattedMessage()).contains("ragTopK=3");
+            assertThat(event.getFormattedMessage()).contains("memoryMaxMessages=100");
             assertThat(event.getFormattedMessage()).contains("vectorStore=oracle");
             assertThat(event.getFormattedMessage()).contains("vectorIndexType=NONE");
             assertThat(event.getFormattedMessage()).contains("vectorDistanceType=COSINE");

@@ -6,6 +6,7 @@ import com.example.shopassist.service.AssistantService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,8 +21,23 @@ public class AgentController {
     }
 
     @PostMapping("/chat")
-    public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        return new ChatResponse(assistantService.answer(sanitizeMessage(request.message())), "stateless-rag");
+    public ChatResponse chat(
+            @RequestHeader("X-Conversation-Id") String conversationId,
+            @Valid @RequestBody ChatRequest request
+    ) {
+        return new ChatResponse(
+                assistantService.answer(sanitizeConversationId(conversationId), sanitizeMessage(request.message())),
+                "stateful-rag"
+        );
+    }
+
+    private String sanitizeConversationId(String conversationId) {
+        String sanitizedConversationId = conversationId.trim();
+        if (sanitizedConversationId.isEmpty()) {
+            throw new InvalidRequestException("Conversation ID must not be blank");
+        }
+
+        return sanitizedConversationId;
     }
 
     private String sanitizeMessage(String message) {

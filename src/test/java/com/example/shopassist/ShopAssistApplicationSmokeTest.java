@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "spring.ai.openai.api-key=test-key",
+                "spring.main.allow-bean-definition-overriding=true",
                 "spring.autoconfigure.exclude=" +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration," +
                         "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration," +
@@ -27,7 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration," +
-                        "org.springframework.ai.vectorstore.oracle.autoconfigure.OracleVectorStoreAutoConfiguration"
+                        "org.springframework.ai.vectorstore.oracle.autoconfigure.OracleVectorStoreAutoConfiguration," +
+                        "org.springframework.ai.model.chat.memory.repository.jdbc.autoconfigure.JdbcChatMemoryRepositoryAutoConfiguration"
         }
 )
 class ShopAssistApplicationSmokeTest {
