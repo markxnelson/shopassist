@@ -31,30 +31,23 @@ public class DataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        int insertedOrders = seedOrders();
+        int seededOrders = seedOrders();
         int seededPolicies = seedPolicies();
 
         logger.info(
-                "Seed data ready: insertedOrders={}, existingOrders={}, policyDocuments={}",
-                insertedOrders,
-                seededOrders().size() - insertedOrders,
+                "Seed data ready: ordersSeeded={}, policyDocuments={}",
+                seededOrders,
                 seededPolicies
         );
     }
 
     private int seedOrders() {
-        int inserted = 0;
-
-        for (CustomerOrder order : seededOrders()) {
-            if (customerOrderRepository.existsById(order.getOrderId())) {
-                continue;
-            }
-
+        List<CustomerOrder> orders = seededOrders();
+        for (CustomerOrder order : orders) {
             customerOrderRepository.save(order);
-            inserted++;
         }
 
-        return inserted;
+        return orders.size();
     }
 
     private int seedPolicies() {
@@ -64,6 +57,7 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private List<CustomerOrder> seededOrders() {
+        LocalDate today = LocalDate.now();
         return List.of(
                 new CustomerOrder(
                         "ORD-1001",
@@ -71,7 +65,7 @@ public class DataSeeder implements ApplicationRunner {
                         1,
                         new BigDecimal("129.99"),
                         OrderStatus.DELIVERED,
-                        LocalDate.of(2026, 4, 3),
+                        today.minusDays(10),
                         "1847 Willow Creek Lane, Columbus, OH 43215"
                 ),
                 new CustomerOrder(
@@ -80,7 +74,7 @@ public class DataSeeder implements ApplicationRunner {
                         1,
                         new BigDecimal("149.99"),
                         OrderStatus.SHIPPED,
-                        LocalDate.of(2026, 4, 8),
+                        today.minusDays(5),
                         "92 Harbor Point Drive, Boston, MA 02110"
                 ),
                 new CustomerOrder(
@@ -89,7 +83,7 @@ public class DataSeeder implements ApplicationRunner {
                         1,
                         new BigDecimal("89.99"),
                         OrderStatus.DELIVERED,
-                        LocalDate.of(2026, 4, 1),
+                        today.minusDays(45),
                         "711 Pine Meadow Court, Denver, CO 80205"
                 ),
                 new CustomerOrder(
@@ -98,7 +92,7 @@ public class DataSeeder implements ApplicationRunner {
                         1,
                         new BigDecimal("399.99"),
                         OrderStatus.PROCESSING,
-                        LocalDate.of(2026, 4, 12),
+                        today.minusDays(2),
                         "2556 North Maple Street, Raleigh, NC 27603"
                 )
         );

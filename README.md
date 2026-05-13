@@ -1,6 +1,6 @@
 # ShopAssist
 
-`shopassist` is a backend-only demo application for a short video series. This second installment is a stateful RAG customer-support assistant built with Spring Boot, Spring AI, Oracle Vector Store, Spring AI JDBC chat memory, and OpenAI.
+`shopassist` is a backend-only demo application for a short video series. This third installment is a stateful RAG customer-support assistant that can call backend tools for controlled business actions. It is built with Spring Boot, Spring AI, Oracle Vector Store, Spring AI JDBC chat memory, Oracle relational persistence, and OpenAI.
 
 It demonstrates:
 
@@ -8,6 +8,7 @@ It demonstrates:
 - Oracle Vector Store similarity search for policy knowledge
 - a stateful chat endpoint grounded by retrieved policy documents
 - persistent chat memory scoped by `X-Conversation-Id`
+- Spring AI tool calling for order lookup, return initiation, and support ticket creation
 - Spring Boot Docker Compose support for local Oracle startup
 - actuator health and demo metadata endpoints for quick verification
 
@@ -15,11 +16,11 @@ It demonstrates:
 
 This version is intentionally narrow:
 
-- no tool calling
 - no frontend
 - no hybrid search
 - no auth or user accounts
 - no chat-history summarization
+- no payment changes, approvals, external APIs, or async workflow orchestration
 
 The single default `application.yml` combines local Docker Compose settings and deterministic demo-oriented vector-store settings on purpose for this video installment.
 
@@ -191,6 +192,30 @@ curl -X POST http://localhost:8080/api/v1/agent/chat \
   -d '{"message":"What can I do if my order is delayed?"}'
 ```
 
+Episode 3 tool-calling examples:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -H "X-Conversation-Id: demo-1" \
+  -d '{"message":"What is the status of order ORD-1002?"}'
+
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -H "X-Conversation-Id: demo-1" \
+  -d '{"message":"I want to return order ORD-1001 because the product was defective."}'
+
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -H "X-Conversation-Id: demo-1" \
+  -d '{"message":"I want to return order ORD-1003 because the product was defective."}'
+
+curl -X POST http://localhost:8080/api/v1/agent/chat \
+  -H "Content-Type: application/json" \
+  -H "X-Conversation-Id: demo-1" \
+  -d '{"message":"Create a high-priority support ticket for ORD-1002 because shipping is stuck."}'
+```
+
 If the AI provider rejects the request, the API returns a clean JSON error response:
 
 - `502 Bad Gateway` for non-transient upstream failures such as an invalid API key
@@ -244,3 +269,7 @@ Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are avail
 - ask `What can I do if my order is delayed?`
 - run the memory demo with `My name is Maya.` followed by `What's my name?`
 - confirm a different `X-Conversation-Id` does not know the name
+- ask for the status of `ORD-1002`
+- initiate a return for `ORD-1001` and confirm the order status changes to `PREPARING_RETURN`
+- try to return `ORD-1003` and confirm the backend rejects the return
+- create a high-priority support ticket for `ORD-1002`

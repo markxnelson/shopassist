@@ -78,6 +78,10 @@ public class CustomerOrder {
         return status;
     }
 
+    public void markPreparingReturn() {
+        this.status = OrderStatus.PREPARING_RETURN;
+    }
+
     public LocalDate getPurchaseDate() {
         return purchaseDate;
     }

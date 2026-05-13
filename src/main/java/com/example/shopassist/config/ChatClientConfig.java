@@ -1,5 +1,6 @@
 package com.example.shopassist.config;
 
+import com.example.shopassist.tools.AgentTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -20,7 +21,8 @@ public class ChatClientConfig {
             ChatMemory chatMemory,
             VectorStore vectorStore,
             AssistantProperties assistantProperties,
-            RagProperties ragProperties
+            RagProperties ragProperties,
+            AgentTools agentTools
     ) {
         QuestionAnswerAdvisor questionAnswerAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
                 .searchRequest(SearchRequest.builder()
@@ -34,6 +36,7 @@ public class ChatClientConfig {
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
                         questionAnswerAdvisor
                 )
+                .defaultTools(agentTools)
                 .build();
     }
 }

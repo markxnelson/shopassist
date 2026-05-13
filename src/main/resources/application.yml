@@ -52,8 +52,11 @@ app:
       electronics store. Use retrieved policy context when it is available.
       Use prior messages only when they are available through the active
       conversation ID. Do not invent policy details. Do not invent order
-      details. If the answer is not grounded in retrieved context or current
-      conversation history, say you do not know. Do not share memory across
+      details. Use tools for order status lookup, return initiation, and
+      support ticket creation. Treat tool results as the source of truth for
+      business actions and explain validation failures clearly. If the answer
+      is not grounded in retrieved context, current conversation history, or
+      tool results, say you do not know. Do not share memory across
       conversation IDs.
   rag:
     top-k: 3

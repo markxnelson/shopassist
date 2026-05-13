@@ -1,5 +1,6 @@
 package com.example.shopassist.config;
 
+import com.example.shopassist.tools.AgentTools;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -25,9 +26,11 @@ class ChatClientConfigTest {
         ChatClient chatClient = mock(ChatClient.class);
         ChatMemory chatMemory = mock(ChatMemory.class);
         VectorStore vectorStore = mock(VectorStore.class);
+        AgentTools agentTools = mock(AgentTools.class);
 
         when(builder.defaultSystem("Stay grounded in retrieved policy context.")).thenReturn(builder);
         doReturn(builder).when(builder).defaultAdvisors(org.mockito.ArgumentMatchers.any(Advisor[].class));
+        when(builder.defaultTools(agentTools)).thenReturn(builder);
         when(builder.build()).thenReturn(chatClient);
 
         ChatClientConfig config = new ChatClientConfig();
@@ -37,11 +40,13 @@ class ChatClientConfigTest {
                 chatMemory,
                 vectorStore,
                 new AssistantProperties("Stay grounded in retrieved policy context."),
-                new RagProperties(3)
+                new RagProperties(3),
+                agentTools
         );
 
         assertThat(result).isSameAs(chatClient);
         verify(builder).defaultSystem("Stay grounded in retrieved policy context.");
+        verify(builder).defaultTools(agentTools);
 
         ArgumentCaptor<Advisor[]> advisorsCaptor = ArgumentCaptor.forClass(Advisor[].class);
         verify(builder).defaultAdvisors(advisorsCaptor.capture());

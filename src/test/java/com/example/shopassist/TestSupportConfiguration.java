@@ -1,7 +1,9 @@
 package com.example.shopassist;
 
 import com.example.shopassist.model.CustomerOrder;
+import com.example.shopassist.model.SupportTicket;
 import com.example.shopassist.repository.CustomerOrderRepository;
+import com.example.shopassist.repository.SupportTicketRepository;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
@@ -25,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 @TestConfiguration(proxyBeanMethods = false)
 class TestSupportConfiguration {
@@ -76,6 +79,34 @@ class TestSupportConfiguration {
                         yield null;
                     }
                     case "toString" -> "SmokeTestCustomerOrderRepository";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> defaultValue(method.getReturnType());
+                }
+        );
+    }
+
+    @Bean
+    SupportTicketRepository supportTicketRepository() {
+        AtomicLong nextTicketId = new AtomicLong(1);
+        Map<Long, SupportTicket> tickets = new LinkedHashMap<>();
+        return (SupportTicketRepository) Proxy.newProxyInstance(
+                SupportTicketRepository.class.getClassLoader(),
+                new Class<?>[]{SupportTicketRepository.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "save" -> {
+                        SupportTicket ticket = (SupportTicket) args[0];
+                        Long ticketId = ticket.getTicketId() == null ? nextTicketId.getAndIncrement() : ticket.getTicketId();
+                        tickets.put(ticketId, ticket);
+                        yield ticket;
+                    }
+                    case "findAll" -> new ArrayList<>(tickets.values());
+                    case "count" -> (long) tickets.size();
+                    case "deleteAll" -> {
+                        tickets.clear();
+                        yield null;
+                    }
+                    case "toString" -> "SmokeTestSupportTicketRepository";
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];
                     default -> defaultValue(method.getReturnType());
