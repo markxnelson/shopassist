@@ -39,6 +39,7 @@ The application uses Spring Boot Docker Compose support with:
 - image: `gvenzl/oracle-free:23.26.1-slim`
 - Oracle service name: `FREEPDB1`
 - application user: `shopassist`
+- business tables: `CUSTOMER_ORDER`, `SUPPORT_TICKET`
 - chat memory table: `SPRING_AI_CHAT_MEMORY`
 
 For direct SQL access outside Spring Boot, inspect the mapped host port with:
@@ -72,7 +73,7 @@ The default test phase is offline and does not require a live OpenAI API call or
 
 ## Manual smoke test
 
-After the application starts, these commands exercise the main Episode 2 flow.
+After the application starts, these commands exercise the main Episode 3 flow.
 
 Health:
 
@@ -256,6 +257,7 @@ The automated test suite includes:
 
 - isolated Spring Boot context smoke coverage without Oracle or OpenAI
 - Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, debug memory, acceptance-style chat questions, memory, and conversation isolation
+- tool tests for order lookup, return validation, return status updates, support ticket creation, and priority defaulting
 - controller and service tests with mocks or stubs
 
 Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are available:
@@ -273,3 +275,4 @@ Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are avail
 - initiate a return for `ORD-1001` and confirm the order status changes to `PREPARING_RETURN`
 - try to return `ORD-1003` and confirm the backend rejects the return
 - create a high-priority support ticket for `ORD-1002`
+- optionally inspect `CUSTOMER_ORDER` and `SUPPORT_TICKET` directly in Oracle
