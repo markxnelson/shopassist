@@ -74,6 +74,7 @@ public class AgentTools {
             return "A return reason is required.";
         }
 
+        // The demo validates the reason but intentionally keeps return state on the order only.
         return customerOrderRepository.findById(normalizedOrderId)
                 .map(this::initiateReturnForOrder)
                 .orElse("Order %s was not found, so a return could not be initiated.".formatted(normalizedOrderId));
