@@ -77,24 +77,50 @@ app:
 
 ## Oracle Bootstrap SQL
 
-Update `compose/oracle/init/01-bootstrap.sql` so the queue and grants exist before the app starts:
+Keep the first-boot init hook thin and run the idempotent every-start TxEventQ repair script from both hook paths. Mount `compose/oracle/start` to `/container-entrypoint-startdb.d` in `compose.yaml`.
+
+`compose/oracle/init/01-bootstrap.sql`:
 
 ```sql
 PROMPT ShopAssist Oracle bootstrap initialized.
+PROMPT Application schema creation is handled through APP_USER and APP_USER_PASSWORD.
+PROMPT Reusing the every-start TxEventQ bootstrap so fresh and existing volumes behave the same way.
+
+@/container-entrypoint-startdb.d/01-ensure-txeventq.sql
+```
+
+`compose/oracle/start/01-ensure-txeventq.sql`:
+
+```sql
+PROMPT Ensuring ShopAssist TxEventQ objects and privileges.
+
+ALTER SESSION SET CONTAINER=FREEPDB1;
 
 GRANT AQ_USER_ROLE TO shopassist;
+GRANT EXECUTE ON SYS.DBMS_AQIN TO shopassist;
 
 BEGIN
     DBMS_AQADM.CREATE_TRANSACTIONAL_EVENT_QUEUE(
         queue_name         => 'shopassist.SHOPASSIST_WORKFLOW_TEQ',
         multiple_consumers => FALSE
     );
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE IN (-24001, -24006) THEN
+            NULL;
+        ELSE
+            RAISE;
+        END IF;
+END;
+/
+
+BEGIN
     DBMS_AQADM.START_QUEUE(
         queue_name => 'shopassist.SHOPASSIST_WORKFLOW_TEQ'
     );
 EXCEPTION
     WHEN OTHERS THEN
-        IF SQLCODE = -24006 THEN
+        IF SQLCODE IN (-24210, -24211) THEN
             NULL;
         ELSE
             RAISE;
@@ -117,8 +143,9 @@ END;
 /
 ```
 
-- Keep this bootstrap idempotent with the `SQLCODE = -24006` guard for an existing queue.
-- `shopassist` does not need direct `DBMS_AQADM` execute grants at runtime because it does not administer queues; it only needs `AQ_USER_ROLE` plus queue-level `ENQUEUE` and `DEQUEUE`.
+- Keep this bootstrap idempotent with `SQLCODE IN (-24001, -24006)` for an existing queue/table and `SQLCODE IN (-24210, -24211)` for an already-started queue.
+- `shopassist` does not need direct `DBMS_AQADM` execute grants at runtime because it does not administer queues; it needs `AQ_USER_ROLE`, direct `EXECUTE` on `DBMS_AQIN` for the AQ/JMS connection path, and queue-level `ENQUEUE` and `DEQUEUE`.
+- The every-start script should also repair reused-volume schema drift by replacing stale generated `CUSTOMER_ORDER.STATUS` check constraints that do not include `PREPARING_RETURN` with a stable `CK_CUSTOMER_ORDER_STATUS` constraint.
 - For deterministic local demos, drain stale workflow messages before `DataSeeder` resets the demo orders.
 
 ## Event Envelope

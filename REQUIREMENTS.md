@@ -157,9 +157,13 @@ Requirements:
 - named volume for database persistence
 - health check using `healthcheck.sh`
 - init scripts under `compose/oracle/init`
+- every-start scripts under `compose/oracle/start`
 - minimal `compose/oracle/init/01-bootstrap.sql`
+- idempotent TxEventQ repair script `compose/oracle/start/01-ensure-txeventq.sql`
 - TxEventQ queue `shopassist.SHOPASSIST_WORKFLOW_TEQ` created during bootstrap
 - queue-level `ENQUEUE` and `DEQUEUE` privileges for `shopassist`
+- direct `EXECUTE` privilege on `DBMS_AQIN` for the AQ/JMS runtime connection path
+- idempotent repair of stale `CUSTOMER_ORDER.STATUS` check constraints so reused volumes allow `PREPARING_RETURN`
 - no SQL seeding of orders, vector documents, tickets, or chat memory
 
 Spring Boot should discover the Oracle service connection. Do not hardcode the local JDBC URL when Docker Compose support is active.

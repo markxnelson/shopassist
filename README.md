@@ -43,6 +43,8 @@ The application uses Spring Boot Docker Compose support with:
 - business tables: `CUSTOMER_ORDER`, `SUPPORT_TICKET`
 - chat memory table: `SPRING_AI_CHAT_MEMORY`
 - workflow queue: `SHOPASSIST_WORKFLOW_TEQ`
+- one-time init hook: `compose/oracle/init`
+- every-start hook: `compose/oracle/start`
 
 For direct SQL access outside Spring Boot, inspect the mapped host port with:
 
@@ -64,6 +66,20 @@ The first Oracle startup can take a few minutes while the database initializes.
 Because policy documents are embedded during startup, the application requires a valid OpenAI API key to finish booting successfully.
 If `OPENAI_API_KEY` is missing, startup fails fast before the app finishes booting.
 If the key is present but invalid, the app may still reach Oracle successfully and then fail later when generating embeddings for the seeded policy documents.
+
+TxEventQ grants, queue setup, and persisted demo schema repairs are kept in the every-start hook so existing Oracle volumes are repaired automatically when the container starts. The hook also replaces the older generated `CUSTOMER_ORDER.STATUS` check constraint that rejected the `PREPARING_RETURN` workflow state with `CK_CUSTOMER_ORDER_STATUS`.
+
+If the Oracle container is already running from an older Compose definition and startup fails with `PLS-00201: identifier 'DBMS_AQIN' must be declared`, a missing workflow queue, or `ORA-02290` when the return workflow sets `PREPARING_RETURN`, recreate just the container so Docker Compose picks up the new `compose/oracle/start` mount:
+
+```bash
+docker compose up -d --force-recreate oracle
+```
+
+You can also run the repair script manually against an already-running container:
+
+```bash
+docker compose exec -T oracle sqlplus -s / as sysdba < compose/oracle/start/01-ensure-txeventq.sql
+```
 
 ## Running tests
 

@@ -16,6 +16,7 @@ services:
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ./compose/oracle/init:/container-entrypoint-initdb.d:ro
+      - ./compose/oracle/start:/container-entrypoint-startdb.d:ro
 
 volumes:
   oracle-data:
