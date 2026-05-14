@@ -3,7 +3,6 @@ package com.example.shopassist.tools;
 import com.example.shopassist.model.CustomerOrder;
 import com.example.shopassist.model.OrderStatus;
 import com.example.shopassist.repository.CustomerOrderRepository;
-import com.example.shopassist.repository.SupportTicketRepository;
 import com.example.shopassist.workflow.InMemoryWorkflowEventPublisher;
 import com.example.shopassist.workflow.WorkflowEvent;
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AgentToolsTest {
@@ -34,11 +32,9 @@ class AgentToolsTest {
     private static final ToolContext TOOL_CONTEXT = new ToolContext(Map.of("conversationId", "demo-1"));
 
     private final CustomerOrderRepository customerOrderRepository = mock(CustomerOrderRepository.class);
-    private final SupportTicketRepository supportTicketRepository = mock(SupportTicketRepository.class);
     private final InMemoryWorkflowEventPublisher workflowEventPublisher = new InMemoryWorkflowEventPublisher();
     private final AgentTools agentTools = new AgentTools(
             customerOrderRepository,
-            supportTicketRepository,
             workflowEventPublisher,
             FIXED_CLOCK
     );
@@ -55,7 +51,6 @@ class AgentToolsTest {
         assertThat(agentTools.lookupOrderStatus("ord-1002"))
                 .isEqualTo("Order ORD-1002 for Mechanical Keyboard is currently SHIPPED.");
 
-        verifyNoInteractions(supportTicketRepository);
         assertThat(workflowEventPublisher.events()).isEmpty();
     }
 
@@ -117,7 +112,6 @@ class AgentToolsTest {
         assertThat(agentTools.createSupportTicket("ord-1002", " shipping is stuck ", "high", TOOL_CONTEXT))
                 .isEqualTo("Support ticket workflow started for order ORD-1002.");
 
-        verifyNoInteractions(supportTicketRepository);
         assertThat(workflowEventPublisher.events()).singleElement().satisfies(event -> {
             assertThat(event.eventType()).isEqualTo(WorkflowEvent.SUPPORT_TICKET_REQUESTED);
             assertThat(event.eventId()).isNotNull();
@@ -149,7 +143,6 @@ class AgentToolsTest {
         assertThat(agentTools.createSupportTicket("ORD-9999", "shipping is stuck", "HIGH", TOOL_CONTEXT))
                 .isEqualTo("Order ORD-9999 was not found, so a support ticket workflow could not be started.");
 
-        verifyNoInteractions(supportTicketRepository);
         assertThat(workflowEventPublisher.events()).isEmpty();
     }
 

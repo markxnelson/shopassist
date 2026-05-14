@@ -60,6 +60,9 @@ class JmsWorkflowEventPublisherTest {
         verify(session).createTextMessage(jsonCaptor.capture());
 
         assertThat(jsonCaptor.getValue()).contains("\"occurredAt\":\"2026-05-13T12:00:00Z\"");
+        assertThat(jsonCaptor.getValue())
+                .doesNotContain("\"issue\"")
+                .doesNotContain("\"priority\"");
         assertThat(objectMapper.readValue(jsonCaptor.getValue(), WorkflowEvent.class)).isEqualTo(event);
     }
 }

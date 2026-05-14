@@ -2,7 +2,6 @@ package com.example.shopassist.tools;
 
 import com.example.shopassist.model.CustomerOrder;
 import com.example.shopassist.repository.CustomerOrderRepository;
-import com.example.shopassist.repository.SupportTicketRepository;
 import com.example.shopassist.workflow.WorkflowEvent;
 import com.example.shopassist.workflow.WorkflowEventPublisher;
 import org.springframework.ai.chat.model.ToolContext;
@@ -26,27 +25,23 @@ public class AgentTools {
     private static final String UNKNOWN_CONVERSATION_ID = "unknown";
 
     private final CustomerOrderRepository customerOrderRepository;
-    private final SupportTicketRepository supportTicketRepository;
     private final WorkflowEventPublisher workflowEventPublisher;
     private final Clock clock;
 
     @Autowired
     public AgentTools(
             CustomerOrderRepository customerOrderRepository,
-            SupportTicketRepository supportTicketRepository,
             WorkflowEventPublisher workflowEventPublisher
     ) {
-        this(customerOrderRepository, supportTicketRepository, workflowEventPublisher, Clock.systemDefaultZone());
+        this(customerOrderRepository, workflowEventPublisher, Clock.systemDefaultZone());
     }
 
     AgentTools(
             CustomerOrderRepository customerOrderRepository,
-            SupportTicketRepository supportTicketRepository,
             WorkflowEventPublisher workflowEventPublisher,
             Clock clock
     ) {
         this.customerOrderRepository = customerOrderRepository;
-        this.supportTicketRepository = supportTicketRepository;
         this.workflowEventPublisher = workflowEventPublisher;
         this.clock = clock;
     }
