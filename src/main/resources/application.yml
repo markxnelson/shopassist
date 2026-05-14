@@ -7,8 +7,26 @@ spring:
       readiness:
         timeout: 5m
   datasource:
+    type: oracle.ucp.jdbc.PoolDataSource
+    driver-class-name: oracle.jdbc.OracleDriver
     username: ${APP_USER:shopassist}
     password: ${APP_USER_PASSWORD:ShopAssist123}
+    oracleucp:
+      initial-pool-size: 2
+      min-pool-size: 2
+      max-pool-size: 10
+      connection-factory-class-name: oracle.jdbc.pool.OracleDataSource
+  jackson:
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+  jms:
+    pub-sub-domain: false
+    template:
+      receive-timeout: -1
+    listener:
+      session:
+        transacted: true
   jpa:
     database-platform: org.hibernate.dialect.OracleDialect
     open-in-view: false
@@ -47,6 +65,8 @@ management:
         include: health,info
 
 app:
+  workflow:
+    queue-name: SHOPASSIST_WORKFLOW_TEQ
   assistant:
     system-prompt: >
       You are ShopAssist, a concise and practical support assistant for a demo
@@ -55,10 +75,12 @@ app:
       conversation ID. Do not invent policy details. Do not invent order
       details. Use tools for order status lookup, return initiation, and
       support ticket creation. Treat tool results as the source of truth for
-      business actions and explain validation failures clearly. If the answer
-      is not grounded in retrieved context, current conversation history, or
-      tool results, say you do not know. Do not share memory across
-      conversation IDs.
+      business actions and explain validation failures clearly. When a tool
+      returns a workflow-started message, relay it directly to the user. Do
+      not imply the action has already completed. Do not invent a workflow
+      status. If the answer is not grounded in retrieved context, current
+      conversation history, or tool results, say you do not know. Do not share
+      memory across conversation IDs.
   rag:
     top-k: 3
   memory:

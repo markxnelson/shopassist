@@ -1,19 +1,20 @@
-# ShopAssist Episode 3 Requirements
+# ShopAssist Episode 4 Requirements
 
 ## Project Goal
 
-Build a backend-only Spring Boot application named `shopassist` for the third installment of a short video series.
+Build a backend-only Spring Boot application named `shopassist` for the fourth installment of a short video series.
 
-Episode 3 extends the Episode 2 stateful RAG chatbot with **Spring AI tool calling for controlled business actions**:
+Episode 4 extends the Episode 3 stateful RAG chatbot with **Oracle TxEventQ-backed workflow initiation**:
 
 - answer policy/support questions using Oracle Vector Store support in Spring AI
 - persist chat memory in Oracle through Spring AI JDBC chat memory
 - scope memory by a caller-supplied `X-Conversation-Id`
 - keep the same `POST /api/v1/agent/chat` endpoint
-- allow the assistant to call backend tools for order lookup, return initiation, and support ticket creation
-- enforce business rules in backend code, not in the model
+- allow the assistant to call backend tools for order lookup, return workflow initiation, and support ticket workflow initiation
+- publish action events to Oracle TxEventQ through Spring JMS/AQ JMS
+- consume those events asynchronously and enforce business rules in backend code, not in the model
 
-The result should be a simple, clean demo app that shows an assistant which knows things, remembers conversations, and can now safely do narrow business actions.
+The result should be a simple, clean demo app that shows an assistant which knows things, remembers conversations, and can now safely start narrow database-backed workflows.
 
 ---
 
@@ -30,9 +31,10 @@ It should:
 5. run similarity search against the Oracle vector store for each chat request
 6. use conversation memory and retrieved policy context to ground model responses
 7. let the model call narrow application tools for supported business actions
-8. rely on backend validation before mutating business state
+8. publish action events to Oracle TxEventQ
+9. rely on backend consumer validation before mutating business state
 
-Expected Episode 3 flow:
+Expected Episode 4 flow:
 
 ```text
 User -> ChatClient
@@ -40,7 +42,8 @@ User -> ChatClient
         -> VectorStore (RAG)
         -> Model
         -> Tool request when needed
-        -> Backend tool + repository validation
+        -> Backend tool publishes TxEventQ event
+        -> JMS consumer + repository validation
         -> Model response
 ```
 
@@ -59,8 +62,8 @@ Do **not** add any of the following:
 - approvals
 - external APIs
 - email notifications
-- workflow orchestration engines
-- async job processing
+- external workflow orchestration engines
+- separate worker services
 - hybrid vector search / `DBMS_HYBRID_VECTOR.SEARCH`
 - custom Oracle native vector SQL unless strictly necessary
 - chat-history summarization
@@ -86,6 +89,7 @@ Use:
 - Spring AI tool calling
 - OpenAI for chat and embeddings
 - Spring Data JPA for relational order and support-ticket tables
+- Oracle TxEventQ through Spring JMS/AQ JMS
 - Actuator for health check
 
 Use plain Java only:
@@ -124,6 +128,12 @@ Configure:
 - `spring.ai.vectorstore.oracle.index-type=NONE`
 - `spring.ai.vectorstore.oracle.distance-type=COSINE`
 - `spring.ai.chat.memory.repository.jdbc.initialize-schema=always`
+- `spring.datasource.type=oracle.ucp.jdbc.PoolDataSource`
+- `spring.jms.pub-sub-domain=false`
+- `spring.jms.template.receive-timeout=-1`
+- `spring.jms.listener.session.transacted=true`
+- `spring.jackson.datatype.datetime.write-dates-as-timestamps=false`
+- `app.workflow.queue-name=SHOPASSIST_WORKFLOW_TEQ`
 - `app.assistant.system-prompt`
 - `app.rag.top-k=3`
 - `app.memory.max-messages=100`
@@ -148,6 +158,8 @@ Requirements:
 - health check using `healthcheck.sh`
 - init scripts under `compose/oracle/init`
 - minimal `compose/oracle/init/01-bootstrap.sql`
+- TxEventQ queue `shopassist.SHOPASSIST_WORKFLOW_TEQ` created during bootstrap
+- queue-level `ENQUEUE` and `DEQUEUE` privileges for `shopassist`
 - no SQL seeding of orders, vector documents, tickets, or chat memory
 
 Spring Boot should discover the Oracle service connection. Do not hardcode the local JDBC URL when Docker Compose support is active.
@@ -209,6 +221,12 @@ src/main/java/com/example/shopassist/
 
   tools/
     AgentTools.java
+
+  workflow/
+    WorkflowEvent.java
+    WorkflowEventPublisher.java
+    JmsWorkflowEventPublisher.java
+    WorkflowEventConsumer.java
 ```
 
 Use `record` types for DTOs where appropriate.
@@ -329,6 +347,7 @@ The `ChatClient` bean should:
 - register `AgentTools` with `defaultTools(...)`
 
 The chat endpoint must pass the conversation ID into the chat call through the Spring AI chat-memory advisor parameter.
+It must also pass the conversation ID to tool calls through Spring AI `ToolContext` so workflow events can carry the originating conversation ID without exposing it to the model.
 
 Memory must be isolated by conversation ID. A fact shared in one conversation must not appear in a different conversation.
 
@@ -343,6 +362,7 @@ The prompt should instruct the model to:
 - use prior messages only when available through the active conversation ID
 - use tools for order lookup, return initiation, and support ticket creation
 - treat tool results as the source of truth for business actions
+- relay workflow-started tool responses directly
 - explain backend validation failures clearly
 - not invent policy details
 - not invent order details
@@ -383,7 +403,9 @@ Behavior:
 
 ### Return Initiation
 
-Backend code must validate that:
+The tool must validate structural input, verify the order exists for fast feedback, publish a `RETURN_REQUESTED` event, and return a workflow-started message. It must not update the order inline.
+
+The consumer must validate that:
 
 - the order exists
 - the order status is `DELIVERED`
@@ -394,12 +416,11 @@ On success:
 
 - update status to `PREPARING_RETURN`
 - persist the change
-- return a clear success message
 
 On failure:
 
 - do not update the database
-- return a clear reason
+- log a clear rejection reason and discard the consumed event normally
 
 Use `purchaseDate` as the demo return-window anchor unless a delivery-date field is added later.
 
@@ -407,11 +428,15 @@ Use `purchaseDate` as the demo return-window anchor unless a delivery-date field
 
 Behavior:
 
-- verify the order exists
+- the tool verifies the order exists for fast feedback
 - default blank or unknown priority to `NORMAL`
+- publish a `SUPPORT_TICKET_REQUESTED` event
+- return a workflow-started message
+- the consumer verifies the order exists
 - default ticket status to `OPEN`
 - insert a `SUPPORT_TICKET` row
-- return a clear confirmation
+
+Unknown or malformed workflow events must be logged and discarded without throwing from the transacted JMS listener, so bad messages do not redeliver forever.
 
 ---
 
@@ -518,15 +543,15 @@ The following prompts should work through `POST /api/v1/agent/chat`:
 
 3. Successful return:
    - `I want to return order ORD-1001 because the product was defective.`
-   - should update status to `PREPARING_RETURN`
+   - should start a return workflow, then asynchronously update status to `PREPARING_RETURN`
 
 4. Failed return:
    - `I want to return order ORD-1003 because the product was defective.`
-   - should reject with a clear return-window or eligibility reason
+   - should start a return workflow, then the consumer should reject it in logs and leave the order unchanged
 
 5. Support ticket:
    - `Create a high-priority support ticket for ORD-1002 because shipping is stuck.`
-   - should insert a `SUPPORT_TICKET` row
+   - should start a support-ticket workflow, then asynchronously insert a `SUPPORT_TICKET` row
 
 Optional database inspection:
 
@@ -578,10 +603,15 @@ Automated tests should cover:
 - chat request validation
 - chat response mode is `stateful-rag`
 - `AssistantService` passes conversation ID into the memory advisor parameter
+- `AssistantService` passes conversation ID into tool context
 - `ChatClientConfig` wires memory advisor, vector-store advisor, and tools
 - tool behavior for order lookup
-- tool behavior for successful and failed returns
-- tool behavior for support ticket creation and priority defaulting
+- tool behavior for return workflow event publication
+- tool behavior for support-ticket workflow event publication and priority defaulting
+- workflow publisher JSON and JMS destination usage
+- workflow consumer successful and rejected return events
+- workflow consumer support ticket creation
+- workflow consumer malformed or unknown event discard behavior
 - deterministic order seeding
 - debug memory endpoint behavior
 - debug vector search mapping
@@ -595,9 +625,9 @@ Manual tests should cover:
 - restart persistence
 - RAG answers grounded in policy documents
 - order lookup
-- return success
-- return validation failure
-- support ticket creation
+- return workflow success
+- return workflow validation failure in the consumer
+- support ticket workflow creation
 - optional database inspection of `CUSTOMER_ORDER` and `SUPPORT_TICKET`
 
 ---
@@ -606,7 +636,7 @@ Manual tests should cover:
 
 `README.md` should explain:
 
-- what the Episode 3 app is
+- what the Episode 4 app is
 - prerequisites
 - local Oracle assumptions
 - startup command
@@ -614,6 +644,7 @@ Manual tests should cover:
 - memory demo
 - RAG examples
 - tool-calling examples
+- workflow verification notes
 - manual verification steps
 
 The README and this requirements document should stay aligned on the public behavior and non-goals.
@@ -637,19 +668,19 @@ The implementation is complete when all of the following are true:
 11. `GET /api/v1/debug/memory?conversationId=demo-1` returns stored messages for that conversation ID.
 12. `SPRING_AI_CHAT_MEMORY` is created automatically by Spring AI JDBC memory configuration.
 13. The assistant can look up order status for `ORD-1002`.
-14. The assistant can initiate a return for eligible `ORD-1001`.
-15. The assistant rejects an ineligible return for `ORD-1003` with a clear reason.
-16. The assistant can create a high-priority support ticket for `ORD-1002`.
+14. The assistant can start a return workflow for eligible `ORD-1001`.
+15. The TxEventQ consumer rejects an ineligible return for `ORD-1003` and leaves the order unchanged.
+16. The assistant can start a high-priority support ticket workflow for `ORD-1002`.
 17. Order and ticket changes are persisted in Oracle.
 18. No new public endpoint is required for business actions.
-19. No frontend, auth, streaming, hybrid search, payment changes, approvals, external APIs, or workflow engine is implemented.
+19. No frontend, auth, streaming, hybrid search, payment changes, approvals, external APIs, separate worker service, or workflow engine is implemented.
 20. The code remains small, localized, and easy to extend in later installments.
 
 ---
 
 ## Final Directive
 
-Generate the full codebase updates for Episode 3, not just skeleton files.
+Generate the full codebase updates for Episode 4, not just skeleton files.
 
 The code should be ready to run locally with:
 
@@ -657,6 +688,7 @@ The code should be ready to run locally with:
 - persistent JDBC chat memory
 - Oracle vector-store RAG
 - narrow backend tool calling
-- backend-owned validation rules
+- Oracle TxEventQ workflow events
+- backend-owned consumer validation rules
 
 Keep it tight, practical, and focused on this video installment.

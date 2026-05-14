@@ -27,6 +27,7 @@ public class AssistantService {
         ChatClientResponse response = chatClient.prompt()
                 .user(message)
                 .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .toolContext(Map.of("conversationId", conversationId))
                 .call()
                 .chatClientResponse();
 

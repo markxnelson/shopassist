@@ -22,6 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
                         "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration," +
                         "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration," +
                         "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration," +
+                        "org.springframework.boot.jms.autoconfigure.JmsAutoConfiguration," +
+                        "org.springframework.boot.jms.autoconfigure.JndiConnectionFactoryAutoConfiguration," +
+                        "com.oracle.spring.aqjms.AqJmsAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration," +
                         "org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration," +

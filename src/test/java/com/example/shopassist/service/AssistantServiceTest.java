@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ class AssistantServiceTest {
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.user("How long do refunds take?")).thenReturn(requestSpec);
         when(requestSpec.advisors(org.mockito.ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any())).thenReturn(requestSpec);
+        when(requestSpec.toolContext(anyMap())).thenReturn(requestSpec);
         when(requestSpec.call()).thenReturn(responseSpec);
         when(responseSpec.chatClientResponse()).thenReturn(response);
 
@@ -49,6 +51,7 @@ class AssistantServiceTest {
         ChatClient.AdvisorSpec advisorSpec = mock(ChatClient.AdvisorSpec.class);
         advisorConsumer(requestSpec).accept(advisorSpec);
         verify(advisorSpec).param(ChatMemory.CONVERSATION_ID, "demo-1");
+        verify(requestSpec).toolContext(Map.of("conversationId", "demo-1"));
     }
 
     @Test
@@ -67,6 +70,7 @@ class AssistantServiceTest {
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.user("What is my loyalty tier?")).thenReturn(requestSpec);
         when(requestSpec.advisors(org.mockito.ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any())).thenReturn(requestSpec);
+        when(requestSpec.toolContext(anyMap())).thenReturn(requestSpec);
         when(requestSpec.call()).thenReturn(responseSpec);
         when(responseSpec.chatClientResponse()).thenReturn(response);
 
@@ -87,6 +91,7 @@ class AssistantServiceTest {
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.user("How long do refunds take?")).thenReturn(requestSpec);
         when(requestSpec.advisors(org.mockito.ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any())).thenReturn(requestSpec);
+        when(requestSpec.toolContext(anyMap())).thenReturn(requestSpec);
         when(requestSpec.call()).thenReturn(responseSpec);
         when(responseSpec.chatClientResponse()).thenReturn(response);
 

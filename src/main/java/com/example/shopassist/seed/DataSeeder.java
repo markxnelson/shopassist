@@ -7,9 +7,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
+import jakarta.jms.Message;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,14 +26,24 @@ public class DataSeeder implements ApplicationRunner {
 
     private final CustomerOrderRepository customerOrderRepository;
     private final VectorStore vectorStore;
+    private final JmsTemplate jmsTemplate;
+    private final String queueName;
 
-    public DataSeeder(CustomerOrderRepository customerOrderRepository, VectorStore vectorStore) {
+    public DataSeeder(
+            CustomerOrderRepository customerOrderRepository,
+            VectorStore vectorStore,
+            JmsTemplate jmsTemplate,
+            @Value("${app.workflow.queue-name}") String queueName
+    ) {
         this.customerOrderRepository = customerOrderRepository;
         this.vectorStore = vectorStore;
+        this.jmsTemplate = jmsTemplate;
+        this.queueName = queueName;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        drainWorkflowQueue();
         int seededOrders = seedOrders();
         int seededPolicies = seedPolicies();
 
@@ -39,6 +52,13 @@ public class DataSeeder implements ApplicationRunner {
                 seededOrders,
                 seededPolicies
         );
+    }
+
+    private void drainWorkflowQueue() {
+        Message message;
+        while ((message = jmsTemplate.receive(queueName)) != null) {
+            logger.info("Drained stale workflow event from {} on startup", queueName);
+        }
     }
 
     private int seedOrders() {

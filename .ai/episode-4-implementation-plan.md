@@ -36,8 +36,9 @@ Use Oracle TxEventQ through Spring JMS/AQ JMS. The tool publishes a compact even
 ```yaml
 spring:
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
   datasource:
     type: oracle.ucp.jdbc.PoolDataSource
     driver-class-name: oracle.jdbc.OracleDriver
@@ -71,7 +72,7 @@ app:
 - Let Spring Boot 4 auto-discover `@JmsListener`; do not add `@EnableJms`.
 - `spring.jms.listener.session.transacted=true` makes JMS acknowledgement wait for listener completion; `spring.jms.pub-sub-domain=false` makes the destination a point-to-point queue.
 - `spring.jms.template.receive-timeout=-1` makes `JmsTemplate.receive(queueName)` return immediately when the queue is empty; without this, the startup drain loop can block forever.
-- `spring.jackson.serialization.write-dates-as-timestamps=false` ensures `Instant occurredAt` serializes as ISO-8601 text in logs/messages instead of a timestamp array.
+- `spring.jackson.datatype.datetime.write-dates-as-timestamps=false` ensures `Instant occurredAt` serializes as ISO-8601 text in logs/messages instead of a timestamp array.
 - Add `app.workflow.queue-name=SHOPASSIST_WORKFLOW_TEQ`; this must be the unqualified JMS destination name because the JMS connection authenticates as `shopassist` and resolves the queue in that schema.
 
 ## Oracle Bootstrap SQL
@@ -125,7 +126,7 @@ END;
 Use one flat event record for transport:
 
 ```java
-import tools.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WorkflowEvent(
@@ -170,7 +171,7 @@ Support ticket event JSON:
 
 - Dispatch only on `eventType`; log and discard unknown, missing, or malformed event types.
 - Use Jackson `ObjectMapper` for all serialization and deserialization.
-- Use the Jackson 3.x annotation package `tools.jackson.annotation.JsonInclude`, not the old Jackson 2.x `com.fasterxml.jackson.annotation` package.
+- Use `com.fasterxml.jackson.annotation.JsonInclude`; Spring Boot 4/Jackson 3 still resolves Jackson annotations from the compatibility annotation artifact on this classpath.
 
 Define the publisher contract explicitly so `AgentTools`, the JMS implementation, and the in-memory test implementation all share the same API:
 
@@ -195,7 +196,7 @@ public interface WorkflowEventPublisher {
 ## Implementation Notes
 
 - Use `jmsTemplate.send(queueName, session -> session.createTextMessage(json))` in the publisher so the demo code makes the Oracle-backed text message explicit.
-- Inject the auto-configured Spring Boot `ObjectMapper` bean into both the JMS `WorkflowEventPublisher` implementation and `WorkflowEventConsumer`; do not create `new ObjectMapper()` because that bypasses `spring.jackson.serialization.write-dates-as-timestamps=false`.
+- Inject the auto-configured Spring Boot `ObjectMapper` bean into both the JMS `WorkflowEventPublisher` implementation and `WorkflowEventConsumer`; do not create `new ObjectMapper()` because that bypasses `spring.jackson.datatype.datetime.write-dates-as-timestamps=false`.
 - Use `@JmsListener(destination = "${app.workflow.queue-name}")` in the consumer, and let the listener receive the JSON text directly:
 
 ```java

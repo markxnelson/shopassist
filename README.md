@@ -1,6 +1,6 @@
 # ShopAssist
 
-`shopassist` is a backend-only demo application for a short video series. This third installment is a stateful RAG customer-support assistant that can call backend tools for controlled business actions. It is built with Spring Boot, Spring AI, Oracle Vector Store, Spring AI JDBC chat memory, Oracle relational persistence, and OpenAI.
+`shopassist` is a backend-only demo application for a short video series. This fourth installment is a stateful RAG customer-support assistant that can call backend tools which start Oracle TxEventQ-backed workflows for controlled business actions. It is built with Spring Boot, Spring AI, Oracle Vector Store, Spring AI JDBC chat memory, Oracle relational persistence, Oracle TxEventQ through Spring JMS/AQ JMS, and OpenAI.
 
 It demonstrates:
 
@@ -8,7 +8,8 @@ It demonstrates:
 - Oracle Vector Store similarity search for policy knowledge
 - a stateful chat endpoint grounded by retrieved policy documents
 - persistent chat memory scoped by `X-Conversation-Id`
-- Spring AI tool calling for order lookup, return initiation, and support ticket creation
+- Spring AI tool calling for order lookup and workflow initiation
+- Oracle TxEventQ-backed asynchronous workflows for return initiation and support ticket creation
 - Spring Boot Docker Compose support for local Oracle startup
 - actuator health and demo metadata endpoints for quick verification
 
@@ -20,7 +21,7 @@ This version is intentionally narrow:
 - no hybrid search
 - no auth or user accounts
 - no chat-history summarization
-- no payment changes, approvals, external APIs, or async workflow orchestration
+- no payment changes, approvals, external APIs, separate workflow engine, or multi-service split
 
 The single default `application.yml` combines local Docker Compose settings and deterministic demo-oriented vector-store settings on purpose for this video installment.
 
@@ -41,6 +42,7 @@ The application uses Spring Boot Docker Compose support with:
 - application user: `shopassist`
 - business tables: `CUSTOMER_ORDER`, `SUPPORT_TICKET`
 - chat memory table: `SPRING_AI_CHAT_MEMORY`
+- workflow queue: `SHOPASSIST_WORKFLOW_TEQ`
 
 For direct SQL access outside Spring Boot, inspect the mapped host port with:
 
@@ -73,7 +75,7 @@ The default test phase is offline and does not require a live OpenAI API call or
 
 ## Manual smoke test
 
-After the application starts, these commands exercise the main Episode 3 flow.
+After the application starts, these commands exercise the main Episode 4 flow.
 
 Health:
 
@@ -193,7 +195,7 @@ curl -X POST http://localhost:8080/api/v1/agent/chat \
   -d '{"message":"What can I do if my order is delayed?"}'
 ```
 
-Episode 3 tool-calling examples:
+Episode 4 tool-calling and workflow examples:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/agent/chat \
@@ -216,6 +218,8 @@ curl -X POST http://localhost:8080/api/v1/agent/chat \
   -H "X-Conversation-Id: demo-1" \
   -d '{"message":"Create a high-priority support ticket for ORD-1002 because shipping is stuck."}'
 ```
+
+The action responses should say the return or support-ticket workflow was started. The actual order update or ticket insert is completed asynchronously by the TxEventQ consumer; watch application logs or inspect Oracle afterward to see the workflow consume the event and apply the state change.
 
 If the AI provider rejects the request, the API returns a clean JSON error response:
 
@@ -257,7 +261,8 @@ The automated test suite includes:
 
 - isolated Spring Boot context smoke coverage without Oracle or OpenAI
 - Boot web smoke coverage for actuator health, actuator info, seeded orders, debug policy search, debug memory, acceptance-style chat questions, memory, and conversation isolation
-- tool tests for order lookup, return validation, return status updates, support ticket creation, and priority defaulting
+- tool tests for order lookup and workflow event publication
+- workflow publisher/consumer tests for TxEventQ message serialization, return state updates, support ticket creation, and malformed event discard behavior
 - controller and service tests with mocks or stubs
 
 Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are available:
@@ -272,7 +277,7 @@ Suggested manual verification once Docker and a valid `OPENAI_API_KEY` are avail
 - run the memory demo with `My name is Maya.` followed by `What's my name?`
 - confirm a different `X-Conversation-Id` does not know the name
 - ask for the status of `ORD-1002`
-- initiate a return for `ORD-1001` and confirm the order status changes to `PREPARING_RETURN`
-- try to return `ORD-1003` and confirm the backend rejects the return
-- create a high-priority support ticket for `ORD-1002`
+- initiate a return for `ORD-1001`, confirm the workflow-started response, and then confirm the order status changes to `PREPARING_RETURN`
+- try to return `ORD-1003`, confirm the workflow-started response, and then confirm the consumer rejects it while leaving the order unchanged
+- create a high-priority support ticket for `ORD-1002` and confirm the workflow creates a ticket
 - optionally inspect `CUSTOMER_ORDER` and `SUPPORT_TICKET` directly in Oracle

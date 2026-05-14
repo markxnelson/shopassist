@@ -1,10 +1,11 @@
 package com.example.shopassist.tools;
 
 import com.example.shopassist.model.CustomerOrder;
-import com.example.shopassist.model.OrderStatus;
-import com.example.shopassist.model.SupportTicket;
 import com.example.shopassist.repository.CustomerOrderRepository;
 import com.example.shopassist.repository.SupportTicketRepository;
+import com.example.shopassist.workflow.WorkflowEvent;
+import com.example.shopassist.workflow.WorkflowEventPublisher;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,34 +14,40 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class AgentTools {
 
-    private static final int RETURN_WINDOW_DAYS = 30;
     private static final String DEFAULT_TICKET_PRIORITY = "NORMAL";
-    private static final String OPEN_TICKET_STATUS = "OPEN";
+    private static final String UNKNOWN_CONVERSATION_ID = "unknown";
 
     private final CustomerOrderRepository customerOrderRepository;
     private final SupportTicketRepository supportTicketRepository;
+    private final WorkflowEventPublisher workflowEventPublisher;
     private final Clock clock;
 
     @Autowired
-    public AgentTools(CustomerOrderRepository customerOrderRepository, SupportTicketRepository supportTicketRepository) {
-        this(customerOrderRepository, supportTicketRepository, Clock.systemDefaultZone());
+    public AgentTools(
+            CustomerOrderRepository customerOrderRepository,
+            SupportTicketRepository supportTicketRepository,
+            WorkflowEventPublisher workflowEventPublisher
+    ) {
+        this(customerOrderRepository, supportTicketRepository, workflowEventPublisher, Clock.systemDefaultZone());
     }
 
     AgentTools(
             CustomerOrderRepository customerOrderRepository,
             SupportTicketRepository supportTicketRepository,
+            WorkflowEventPublisher workflowEventPublisher,
             Clock clock
     ) {
         this.customerOrderRepository = customerOrderRepository;
         this.supportTicketRepository = supportTicketRepository;
+        this.workflowEventPublisher = workflowEventPublisher;
         this.clock = clock;
     }
 
@@ -61,10 +68,11 @@ public class AgentTools {
     }
 
     @Tool(description = "Initiate a return for an eligible delivered ShopAssist order after backend validation.")
-    @Transactional
+    @Transactional(readOnly = true)
     public String initiateReturn(
             @ToolParam(description = "The ShopAssist order ID, for example ORD-1001.") String orderId,
-            @ToolParam(description = "The customer's reason for the return.") String reason
+            @ToolParam(description = "The customer's reason for the return.") String reason,
+            ToolContext toolContext
     ) {
         String normalizedOrderId = normalizeOrderId(orderId);
         if (!StringUtils.hasText(normalizedOrderId)) {
@@ -74,18 +82,31 @@ public class AgentTools {
             return "A return reason is required.";
         }
 
-        // The demo validates the reason but intentionally keeps return state on the order only.
-        return customerOrderRepository.findById(normalizedOrderId)
-                .map(this::initiateReturnForOrder)
-                .orElse("Order %s was not found, so a return could not be initiated.".formatted(normalizedOrderId));
+        if (customerOrderRepository.findById(normalizedOrderId).isEmpty()) {
+            return "Order %s was not found, so a return workflow could not be started.".formatted(normalizedOrderId);
+        }
+
+        workflowEventPublisher.publish(new WorkflowEvent(
+                WorkflowEvent.RETURN_REQUESTED,
+                UUID.randomUUID(),
+                Instant.now(clock),
+                conversationId(toolContext),
+                normalizedOrderId,
+                reason.trim(),
+                null,
+                null
+        ));
+
+        return "Return workflow started for order %s.".formatted(normalizedOrderId);
     }
 
     @Tool(description = "Create a support ticket for an existing ShopAssist order.")
-    @Transactional
+    @Transactional(readOnly = true)
     public String createSupportTicket(
             @ToolParam(description = "The ShopAssist order ID, for example ORD-1002.") String orderId,
             @ToolParam(description = "A short description of the customer issue.") String issue,
-            @ToolParam(description = "Ticket priority such as LOW, NORMAL, HIGH, or URGENT.", required = false) String priority
+            @ToolParam(description = "Ticket priority such as LOW, NORMAL, HIGH, or URGENT.", required = false) String priority,
+            ToolContext toolContext
     ) {
         String normalizedOrderId = normalizeOrderId(orderId);
         if (!StringUtils.hasText(normalizedOrderId)) {
@@ -95,43 +116,30 @@ public class AgentTools {
             return "A support issue is required.";
         }
         if (!customerOrderRepository.existsById(normalizedOrderId)) {
-            return "Order %s was not found, so a support ticket was not created.".formatted(normalizedOrderId);
+            return "Order %s was not found, so a support ticket workflow could not be started.".formatted(normalizedOrderId);
         }
 
         String normalizedPriority = normalizePriority(priority);
-        supportTicketRepository.save(new SupportTicket(
+        workflowEventPublisher.publish(new WorkflowEvent(
+                WorkflowEvent.SUPPORT_TICKET_REQUESTED,
+                UUID.randomUUID(),
+                Instant.now(clock),
+                conversationId(toolContext),
                 normalizedOrderId,
+                null,
                 issue.trim(),
-                normalizedPriority,
-                OPEN_TICKET_STATUS,
-                LocalDateTime.now(clock)
+                normalizedPriority
         ));
 
-        return "A %s-priority support ticket has been created for order %s."
-                .formatted(normalizedPriority.toLowerCase(Locale.ROOT), normalizedOrderId);
+        return "Support ticket workflow started for order %s.".formatted(normalizedOrderId);
     }
 
-    private String initiateReturnForOrder(CustomerOrder order) {
-        if (order.getStatus() == OrderStatus.PREPARING_RETURN) {
-            return "A return has already been initiated for order %s.".formatted(order.getOrderId());
-        }
-        if (order.getStatus() != OrderStatus.DELIVERED) {
-            return "Order %s is currently %s and is not eligible for return until it has been delivered."
-                    .formatted(order.getOrderId(), order.getStatus());
-        }
-        if (daysSincePurchase(order) > RETURN_WINDOW_DAYS) {
-            return "Order %s is outside the %d-day return window."
-                    .formatted(order.getOrderId(), RETURN_WINDOW_DAYS);
-        }
-
-        order.markPreparingReturn();
-        customerOrderRepository.save(order);
-        return "Return initiated for order %s. The order status is now %s."
-                .formatted(order.getOrderId(), order.getStatus());
-    }
-
-    private long daysSincePurchase(CustomerOrder order) {
-        return ChronoUnit.DAYS.between(order.getPurchaseDate(), LocalDate.now(clock));
+    private String conversationId(ToolContext toolContext) {
+        Map<String, Object> context = toolContext == null ? Map.of() : toolContext.getContext();
+        Object conversationId = context.get("conversationId");
+        return conversationId instanceof String value && StringUtils.hasText(value)
+                ? value
+                : UNKNOWN_CONVERSATION_ID;
     }
 
     private String normalizeOrderId(String orderId) {

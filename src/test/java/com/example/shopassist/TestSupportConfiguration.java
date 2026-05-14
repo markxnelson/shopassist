@@ -4,6 +4,8 @@ import com.example.shopassist.model.CustomerOrder;
 import com.example.shopassist.model.SupportTicket;
 import com.example.shopassist.repository.CustomerOrderRepository;
 import com.example.shopassist.repository.SupportTicketRepository;
+import com.example.shopassist.workflow.InMemoryWorkflowEventPublisher;
+import com.example.shopassist.workflow.WorkflowEventPublisher;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
@@ -18,6 +20,8 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jms.core.JmsTemplate;
 import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Proxy;
@@ -54,6 +58,17 @@ class TestSupportConfiguration {
                 .chatMemoryRepository(new InMemoryChatMemoryRepository())
                 .maxMessages(100)
                 .build();
+    }
+
+    @Bean
+    @Primary
+    WorkflowEventPublisher workflowEventPublisher() {
+        return new InMemoryWorkflowEventPublisher();
+    }
+
+    @Bean
+    JmsTemplate jmsTemplate() {
+        return org.mockito.Mockito.mock(JmsTemplate.class);
     }
 
     @Bean
